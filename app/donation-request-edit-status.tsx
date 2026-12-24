@@ -8,6 +8,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { toast } from "react-toastify";
 
 const statusOptions = [
   { value: "pending", label: "Pending" },
@@ -63,6 +64,7 @@ export function EditRequestStatusModal({
       setSuccess(true);
       setOpen(false);
       setStatus(result.data.status);
+      toast.success("Donation request status updated.");
 
       if (onStatusChanged) {
         onStatusChanged(result.data.status);
@@ -72,7 +74,9 @@ export function EditRequestStatusModal({
         setSuccess(false);
       }, 2000);
     } catch (err: any) {
-      setError(err.message || "Failed to update status. Please try again.");
+      const message = err.message || "Failed to update status. Please try again.";
+      setError(message);
+      toast.error(message);
     }
   };
 

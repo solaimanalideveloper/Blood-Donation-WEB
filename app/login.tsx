@@ -1,20 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { ApiError, api } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
+import { toast } from "react-toastify";
 
 const signInSchema = z.object({
   email: z.string().email("Invalid email address"),
-  password: z.string().min(1, "Password is required"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
 });
-
-type FormValues = z.infer<typeof signInSchema>;
 
 export function LoginPage({
   onSuccess,
@@ -22,41 +22,60 @@ export function LoginPage({
   onSuccess?: () => void;
 }) {
   const router = useRouter();
+  const {
+    refresh,
+    isLoading: isAuthLoading,
+    isAuthenticated,
+    authError: sessionError,
+  } = useAuth();
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    if (!isAuthLoading && isAuthenticated) router.replace("/dashboard");
+  }, [isAuthenticated, isAuthLoading, router]);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoginError(null);
+    const formData = new FormData(event.currentTarget);
+    const parsed = signInSchema.safeParse({
+      email: formData.get("email"),
+      password: formData.get("password"),
+    });
+
+    if (!parsed.success) {
+      setLoginError(parsed.error.issues[0]?.message ?? "Enter a valid email and password.");
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
-      // Get form data manually
-      const form = event.target as HTMLFormElement;
-      const formData = new FormData(form);
-      const email = formData.get("email") as string;
-      const password = formData.get("password") as string;
-
-      const response = await fetch("/api/v1/auth/sign-in", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({
-          email,
-          password,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        setLoginError(errorData.message || "Invalid email or password");
-        return;
+      await api.post("/auth/sign-in", parsed.data);
+      const user = await refresh();
+      if (!user) {
+        throw new Error("Signed in, but your session could not be verified. Please try again.");
       }
-
-      // Successful login - redirect to dashboard or home
-      router.replace("/dashboard");
+      const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl");
+      const destination =
+        callbackUrl?.startsWith("/") && !callbackUrl.startsWith("//")
+          ? callbackUrl
+          : "/dashboard";
+      toast.success("You're signed in.");
+      router.replace(destination);
       onSuccess?.();
-    } catch (error: any) {
-      setLoginError("An unexpected error occurred. Please try again.");
+    } catch (error) {
+      let message: string;
+      if (error instanceof ApiError && error.status === 401) {
+        message = "Invalid email or password.";
+      } else if (error instanceof ApiError && error.status === 429) {
+        message = "Too many attempts. Please wait a few minutes and try again.";
+      } else {
+        message = error instanceof Error ? error.message : "Unable to sign in.";
+      }
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -68,9 +87,9 @@ export function LoginPage({
             Sign In
           </h2>
 
-          {loginError && (
-            <div className="mb-4 p-3 rounded-lg bg-crimson-50 border border-crimson-200">
-              <p className="text-crimson-600 text-sm">{loginError}</p>
+          {(loginError ?? sessionError) && (
+            <div className="mb-4 rounded-lg border border-crimson-200 bg-crimson-50 p-3" role="alert">
+              <p className="text-sm text-crimson-600">{loginError ?? sessionError}</p>
             </div>
           )}
 
@@ -82,10 +101,12 @@ export function LoginPage({
               </label>
               <Input
                 id="email"
+                name="email"
                 type="email"
                 placeholder="Enter your email"
                 className="block w-full"
                 required
+                autoComplete="email"
               />
             </div>
 
@@ -96,27 +117,24 @@ export function LoginPage({
               </label>
               <Input
                 id="password"
+                name="password"
                 type="password"
                 placeholder="Enter your password"
                 className="block w-full"
                 required
+                autoComplete="current-password"
               />
             </div>
 
             {/* Submit Button */}
             <Button
               type="submit"
+              disabled={isSubmitting}
               className="w-full py-3 px-4 bg-crimson-600 text-white font-medium rounded-md hover:bg-crimson-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 focus-visible:ring-offset-2"
             >
-              Sign In
+              {isSubmitting ? "Signing in..." : "Sign In"}
             </Button>
           </form>
-
-          {loginError && (
-            <p className="mt-3 text-sm text-crimson-600 text-center">
-              {loginError}
-            </p>
-          )}
 
           <p className="mt-6 text-sm text-slate-500 text-center">
             Don't have an account? <Link href="/register" className="text-crimson-600 hover:text-crimson-500 transition-colors font-medium">Register</Link>

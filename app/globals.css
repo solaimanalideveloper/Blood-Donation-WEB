@@ -1,6 +1,6 @@
-/* @tailwind base;
+@tailwind base;
 @tailwind components;
-@tailwind utilities; */
+@tailwind utilities;
 
 /*
   ======================================================
@@ -20,6 +20,40 @@
   - Inputs: clean with crimson focus ring
   - Cards: warm off-white with subtle shadows
 */
+
+:root {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 15%;
+  --primary: 0 72% 57%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 96%;
+  --secondary-foreground: 0 0% 15%;
+  --muted: 0 0% 96%;
+  --muted-foreground: 0 0% 45%;
+  --accent: 0 100% 95%;
+  --accent-foreground: 0 65% 48%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 90%;
+  --input: 0 0% 90%;
+  --ring: 0 72% 57%;
+  --warm-50: 48 100% 98%;
+  --slate-100: 0 0% 96%;
+  --slate-300: 0 0% 83%;
+  --slate-400: 0 0% 64%;
+  --slate-700: 0 0% 25%;
+  --crimson-100: 0 100% 95%;
+  --crimson-600: 0 76% 57%;
+  --crimson-700: 0 65% 48%;
+  --crimson-800: 0 68% 39%;
+  --toastify-color-light: #fff;
+  --toastify-color-dark: #181818;
+  --toastify-color-success: #059669;
+  --toastify-color-info: #0e7490;
+  --toastify-color-warning: #b45309;
+  --toastify-color-error: #c53030;
+  --toastify-font-family: "Inter", "Geist", system-ui, sans-serif;
+}
 
 /* Page base */
 html {
@@ -102,9 +136,10 @@ a:hover {
 /* Button base styles — extended by shadcn */
 .btn {
   @apply inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
-  &:hover {
-    @apply crimson-600 crimson-600-foreground;
-  }
+}
+.btn:hover {
+  background-color: #e53e3e;
+  color: #fff;
 }
 
 /* Input base styles */

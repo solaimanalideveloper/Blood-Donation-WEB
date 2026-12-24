@@ -8,6 +8,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { toast } from "react-toastify";
 
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -57,12 +58,15 @@ export function DonationRequestCreateForm() {
 
       const result = await res.json();
       setSuccess(true);
+      toast.success("Donation request created.");
       setTimeout(() => {
         setSuccess(false);
         router.replace("/donation-requests");
       }, 2000);
     } catch (err: any) {
-      setError(err.message || "Failed to create request. Please try again.");
+      const message = err.message || "Failed to create request. Please try again.";
+      setError(message);
+      toast.error(message);
       setLoading(false);
     }
   };

@@ -211,20 +211,5 @@ module.exports = {
       },
     },
   },
-  plugins: [
-    require("@tailwindcss/forms"),
-    require("@tailwindcss/typography"),
-    require("daisyui"),
-  ],
-  daisyui: {
-    themes: ["crimson", "retro", "lux", "dark"],
-    styled: true,
-    utils: true,
-    rtl: false,
-    prefix: "dai-",
-    hiddenPrefix: "dai-",
-    rotatedSuffix: " inverted",
-    defaultTheme: "light",
-    belly: "default",
-  },
+  plugins: [],
 };

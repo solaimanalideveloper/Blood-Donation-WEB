@@ -1,450 +1,214 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
-import { usePathname, useSearchParams, useRouter } from "next/navigation";
-import { AnimateOnScroll } from "@/components/ui/animate-on-scroll";
-import { SectionTitle } from "@/components/ui/section-title";
+import { useState, type FormEvent } from "react";
+import { api, type ApiMeta } from "@/lib/api";
 
-const MOCK_DONORS = [
-  {
-    id: "1",
-    bloodGroup: "O+" as const,
-    district: "Dhaka",
-    upazila: "Savar",
-    availability: true,
-    eligibility: true,
-  },
-  {
-    id: "2",
-    bloodGroup: "A+" as const,
-    district: "Chittagong",
-    upazila: "Cox's Bazar",
-    availability: true,
-    eligibility: false,
-  },
-  {
-    id: "3",
-    bloodGroup: "B+" as const,
-    district: "Dhaka",
-    upazila: "Gazipur",
-    availability: false,
-    eligibility: true,
-  },
-  {
-    id: "4",
-    bloodGroup: "AB+" as const,
-    district: "Rajshahi",
-    upazila: "Pabna",
-    availability: true,
-    eligibility: true,
-  },
-  {
-    id: "5",
-    bloodGroup: "O-" as const,
-    district: "Sylhet",
-    upazila: "Sreemangal",
-    availability: true,
-    eligibility: true,
-  },
-];
-
-interface DonorSearchResult {
-  data: Array<{
-    id: string;
-    bloodGroup: string | null;
-    district: string;
-    upazila: string;
-    availability: boolean;
-    eligibility: boolean;
-  }>;
-  meta: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
+interface Donor {
+  id: string;
+  bloodGroup: string | null;
+  district: string;
+  upazila: string;
+  availability: boolean;
+  eligibility: boolean;
 }
 
-interface SearchFilters {
+interface DonorFilters {
   bloodGroup: string;
   district: string;
   upazila: string;
-  availability: string;
-  page: number;
 }
 
+const EMPTY_FILTERS: DonorFilters = {
+  bloodGroup: "",
+  district: "",
+  upazila: "",
+};
+
 export function SearchDonorsPage() {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const router = useRouter();
-
-  // Initialize filters from URL search params
-  const initBloodGroup = searchParams.get("bloodGroup") || "";
-  const initDistrict = searchParams.get("district") || "";
-  const initUpazila = searchParams.get("upazila") || "";
-  const initAvailability = searchParams.get("availability") || "true";
-  const initPage = searchParams.get("page") ? Math.max(1, parseInt(searchParams.get("page") || "1", 10)) : 1;
-
-  const [filters, setFilters] = useState<SearchFilters>({
-    bloodGroup: initBloodGroup,
-    district: initDistrict,
-    upazila: initUpazila,
-    availability: initAvailability,
-    page: initPage,
-  });
-  const [results, setResults] = useState<DonorSearchResult | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<DonorFilters>(EMPTY_FILTERS);
+  const [donors, setDonors] = useState<Donor[]>([]);
+  const [meta, setMeta] = useState<ApiMeta | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const apiBase = "/api/v1/donor-search";
-
-  // Track mount
-  useEffect(() => {
-    setIsMounted(true);
-    return () => { setIsMounted(false); };
-  }, []);
-
-  // Load results from API
-  const loadResults = async () => {
-    if (!isMounted) return;
-    setLoading(true);
+  const search = async (nextPage = 1) => {
+    setIsLoading(true);
     setError(null);
-
+    setHasSearched(true);
     try {
-      const url = new URL(`${apiBase}/search`);
-      url.searchParams.append("bloodGroup", filters.bloodGroup);
-      url.searchParams.append("district", filters.district);
-      url.searchParams.append("upazila", filters.upazila);
-      url.searchParams.append("availability", filters.availability);
-      url.searchParams.append("page", String(filters.page));
-      url.searchParams.append("limit", "10");
-
-      const response = await fetch(url.toString(), {
-        credentials: "include",
-        headers: { "Accept": "application/json" },
+      const response = await api.get<Donor[]>("/donors/search", {
+        bloodGroup: filters.bloodGroup || undefined,
+        district: filters.district.trim() || undefined,
+        upazila: filters.upazila.trim() || undefined,
+        availability: "true",
+        page: nextPage,
+        limit: 12,
+        sortBy: "createdAt",
+        sortOrder: "desc",
       });
-
-      if (!response.ok) {
-        const errBody = await response.text();
-        throw new Error(errBody || "Failed to load donors");
+      if (!response.data || !response.meta) {
+        throw new Error("The API returned an incomplete donor search result.");
       }
-
-      const data: DonorSearchResult = await response.json();
-      setResults(data);
-      setHasSearched(true);
-    } catch (err: any) {
-      if (isMounted) {
-        setError(err.message || "An unexpected error occurred");
-        setResults(null);
-      }
+      setDonors(response.data);
+      setMeta(response.meta);
+    } catch (searchError) {
+      setError(searchError instanceof Error ? searchError.message : "Unable to search donors.");
+      setDonors([]);
+      setMeta(null);
     } finally {
-      if (isMounted) setLoading(false);
+      setIsLoading(false);
     }
   };
 
-  // Initial load
-  useEffect(() => {
-    if (searchParams.size > 0) {
-      setFilters({
-        bloodGroup: initBloodGroup,
-        district: initDistrict,
-        upazila: initUpazila,
-        availability: initAvailability,
-        page: initPage,
-      });
-      loadResults();
-    } else {
-      // No URL filters - show mock data
-      setResults({
-        data: MOCK_DONORS.map((d) => ({
-          id: d.id,
-          bloodGroup: d.bloodGroup,
-          district: d.district,
-          upazila: d.upazila,
-          availability: d.availability,
-          eligibility: d.eligibility,
-        })),
-        meta: { page: 1, limit: 10, total: MOCK_DONORS.length, totalPages: 1 },
-      });
-      setHasSearched(true);
-    }
-  }, [searchParams.size > 0]);
-
-  // Load when core filters change, reset page to 1
-  useEffect(() => {
-    if (hasSearched) {
-      setFilters({ ...filters, page: 1 });
-      loadResults();
-    }
-  }, [hasSearched, filters.bloodGroup, filters.district, filters.upazila, filters.availability]);
-
-  // Mark initial load
-  const initLoadRef = useRef(true);
-  useEffect(() => {
-    initLoadRef.current = false;
-  }, []);
-
-  // Handle filter changes - separate handlers for select and checkbox
-  const setBloodGroup = (value: string) => setFilters({ ...filters, bloodGroup: value });
-  const setDistrict = (value: string) => setFilters({ ...filters, district: value });
-  const setUpazila = (value: string) => setFilters({ ...filters, upazila: value });
-  const setAvailability = (value: string) => setFilters({ ...filters, availability: value });
-
-  // Handle select change
-  const onSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    if (e.target.name === "bloodGroup") setBloodGroup(value);
-    if (e.target.name === "district") setDistrict(value);
-    if (e.target.name === "upazila") setUpazila(value);
-    if (e.target.name === "availability") setAvailability(value);
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void search();
   };
-
-  // Handle checkbox click - direct handlers
-  const onAvailTrueClick = () => setAvailability("true");
-  const onAvailFalseClick = () => setAvailability("false");
-
-  // Clear filters - redirect without search params
-  const clearFilters = () => {
-    setFilters({
-      bloodGroup: "",
-      district: "",
-      upazila: "",
-      availability: "true",
-      page: 1,
-    });
-    setResults(null);
-    setHasSearched(false);
-    router.replace("/search-donors");
-  };
-
-  // Compute available blood groups from results
-  const availableBloodGroups = results?.data
-    ? [...new Set(results.data.map((d) => d.bloodGroup))].filter(
-        (b): b is string => b !== null
-      )
-    : ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
-
-  const availabilityOptions = [
-    { value: "true", label: "Available" },
-    { value: "false", label: "Not Available" },
-  ];
-
-  const commonDistricts = [
-    "Dhaka", "Chittagong", "Sylhet", "Rajshahi", "Khulna", "Barisal", "Rangpur", "Mymensingh",
-  ];
-
-  const commonUpazilas = ["Savar", "Cox's Bazar", "Gazipur", "Pabna", "Sreemangal"];
 
   return (
-    <section className="py-8 bg-white/90 backdrop-blur-md">
-      <AnimateOnScroll>
-        <SectionTitle
-          title="Search Donors"
-          description="Find donors by blood group, location, and availability"
-        />
-      </AnimateOnScroll>
+    <main className="min-h-screen bg-white/90 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
+        <p className="text-sm font-semibold uppercase tracking-wide text-crimson-700">Find a match</p>
+        <h1 className="mt-2 text-3xl font-bold text-slate-900">Search Blood Donors</h1>
+        <p className="mt-2 text-slate-600">
+          Search active donor profiles by blood group and location. Contact details are never shown publicly.
+        </p>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <section className="py-6 bg-crimson-50 rounded-xl border border-border/50 mb-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <div>
-              <label className="block text-sm font-medium text-slate-600 mb-1">Blood Group</label>
-              <select
-                name="bloodGroup"
-                value={filters.bloodGroup}
-                onChange={onSelectChange}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                disabled={loading}
-              >
-                <option value="">All Blood Groups</option>
-                <option value="A+">A+</option>
-                <option value="A-">A-</option>
-                <option value="B+">B+</option>
-                <option value="B-">B-</option>
-                <option value="AB+">AB+</option>
-                <option value="AB-">AB-</option>
-                <option value="O+">O+</option>
-                <option value="O-">O-</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-600 mb-1">District</label>
-              <select
-                name="district"
-                value={filters.district}
-                onChange={onSelectChange}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                disabled={loading}
-              >
-                <option value="">All Districts</option>
-                {commonDistricts.map((dist) => (
-                  <option key={dist} value={dist}>
-                    {dist}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-600 mb-1">Upazila</label>
-              <select
-                name="upazila"
-                value={filters.upazila}
-                onChange={onSelectChange}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                disabled={loading}
-              >
-                <option value="">All Upazilas</option>
-                {commonUpazilas.map((uz) => (
-                  <option key={uz} value={uz}>
-                    {uz}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-600 mb-1">Availability</label>
-              <div className="space-y-1">
-                <label
-                  key="avail-true"
-                  className="flex items-center gap-2 cursor-pointer select-none rounded-lg px-3 py-1.5 bg-crimson-50 text-crimson-600 hover:bg-crimson-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 focus-visible:ring-offset-2"
-                  onClick={onAvailTrueClick}
-                >
-                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 6L9 17l-5-5"></path>
-                  </svg>
-                  Available
-                </label>
-                <label
-                  key="avail-false"
-                  className="flex items-center gap-2 cursor-pointer select-none rounded-lg px-3 py-1.5 bg-white text-slate-500 hover:bg-crimson-50 hover:text-crimson-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 focus-visible:ring-offset-2"
-                  onClick={onAvailFalseClick}
-                >
-                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="9" cy="21" r="1"></circle>
-                    <circle cx="20" cy="21" r="1"></circle>
-                  </svg>
-                  Not Available
-                </label>
-              </div>
-            </div>
+        <form
+          onSubmit={handleSubmit}
+          className="mt-8 grid gap-4 rounded-xl border border-border/70 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
+        >
+          <label className="text-sm font-medium text-slate-700">
+            Blood group
+            <select
+              value={filters.bloodGroup}
+              onChange={(event) => setFilters({ ...filters, bloodGroup: event.target.value })}
+              className="mt-1 block w-full rounded-md border border-border bg-white px-3 py-2"
+            >
+              <option value="">Any blood group</option>
+              {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((group) => (
+                <option key={group} value={group}>{group}</option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium text-slate-700">
+            District
+            <input
+              value={filters.district}
+              onChange={(event) => setFilters({ ...filters, district: event.target.value })}
+              className="mt-1 block w-full rounded-md border border-border px-3 py-2"
+              placeholder="Any district"
+            />
+          </label>
+          <label className="text-sm font-medium text-slate-700">
+            Upazila
+            <input
+              value={filters.upazila}
+              onChange={(event) => setFilters({ ...filters, upazila: event.target.value })}
+              className="mt-1 block w-full rounded-md border border-border px-3 py-2"
+              placeholder="Any upazila"
+            />
+          </label>
+          <div className="flex items-end pb-2 text-sm font-medium text-emerald-800">
+            Searching available donors only
           </div>
+          <div className="flex items-end gap-2">
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full rounded-md bg-crimson-600 px-4 py-2 font-medium text-white hover:bg-crimson-700 disabled:opacity-60"
+            >
+              {isLoading ? "Searching..." : "Search"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFilters(EMPTY_FILTERS);
+                setDonors([]);
+                setMeta(null);
+                setHasSearched(false);
+                setError(null);
+              }}
+              className="rounded-md border border-border px-3 py-2 text-slate-700 hover:bg-slate-50"
+            >
+              Clear
+            </button>
+          </div>
+        </form>
 
-          {/* Clear filters button */}
-          {filters.bloodGroup || filters.district || filters.upazila || filters.availability !== "true" ? (
-            <div className="mt-4 flex justify-end">
-              <Link
-                href="/search-donors"
-                className="text-crimson-600 hover:text-crimson-500 transition-colors text-sm font-medium"
-                onClick={(e) => {
-                  e.preventDefault();
-                  clearFilters();
-                }}
-              >
-                Clear filters
-              </Link>
-            </div>
-          ) : null}
-        </section>
-
-        <section className="py-8">
-          {/* Loading */}
-          {loading && (
-            <div className="min-h-64 flex items-center justify-center">
-              <p className="text-slate-500">Loading donors...</p>
+        <section className="mt-8" aria-live="polite">
+          {!hasSearched && (
+            <p className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-slate-600">
+              Choose any filters and select Search to find donors.
+            </p>
+          )}
+          {isLoading && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Searching donors">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div key={index} className="h-36 animate-pulse rounded-xl bg-slate-100" />
+              ))}
             </div>
           )}
-
-          {/* Error */}
-          {error && results === null && (
-            <div className="min-h-64 bg-crimson-50 rounded-xl p-6 border border-border/50">
-              <p className="text-crimson-600 text-sm">
-                <svg className="w-5 h-5 mr-2 inline-block align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="15" y1="9" x2="9" y2="15"></line>
-                  <line x1="9" y1="9" x2="15" y2="15"></line>
-                </svg>
-                Error loading donors: {error}
-              </p>
-              <Link
-                href="/search-donors"
-                className="mt-3 text-crimson-600 hover:text-crimson-500 transition-colors text-sm font-medium"
-                >Try again</Link
-              >
+          {!isLoading && error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-5" role="alert">
+              <p className="text-red-800">{error}</p>
+              <button onClick={() => void search(meta?.page ?? 1)} className="mt-3 font-medium underline">
+                Try again
+              </button>
             </div>
           )}
-
-          {/* No Results */}
-          {(!loading || hasSearched) && results && results.data.length === 0 && hasSearched && (
-            <div className="min-h-64 text-center py-12">
-              <p className="text-slate-500 text-lg">
-                No donors found matching your criteria.
-                <br />
-                <span className="text-crimson-600">Try adjusting your filters</span>.
-              </p>
-            </div>
+          {!isLoading && hasSearched && !error && donors.length === 0 && (
+            <p className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-slate-600">
+              No donors match your search.
+            </p>
           )}
-
-          {/* Results */}
-          {results && results.data.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {results.data.map((donor) => (
-                <div
-                  key={donor.id}
-                  className="bg-white rounded-xl border border-border/50 p-4 hover:border-crimson-200 transition-colors"
-                >
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-8 h-8 rounded-lg bg-crimson-100 flex items-center justify-center shrink-0">
-                      <span className="text-xl font-bold text-crimson-600">
-                        {donor.bloodGroup || "N/A"}
+          {!isLoading && donors.length > 0 && (
+            <>
+              <div className="mb-4 text-sm text-slate-600">{meta?.total ?? donors.length} donor(s) found</div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {donors.map((donor) => (
+                  <article key={donor.id} className="rounded-xl border border-border/70 bg-white p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="rounded-full bg-crimson-50 px-3 py-1 text-lg font-bold text-crimson-700">
+                        {donor.bloodGroup ?? "Blood group not provided"}
+                      </span>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${donor.availability ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
+                        {donor.availability ? "Available" : "Unavailable"}
                       </span>
                     </div>
-                    <div>
-                      <h3 className="font-medium text-slate-700">{donor.bloodGroup}</h3>
-                      <p className="text-xs text-slate-500">{donor.district}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    <span
-                      className={`px-2 py-1 rounded text-xs font-medium ${donor.availability ? "bg-crimson-100 text-crimson-600" : "bg-slate-100 text-slate-500"}`}
-                    >
-                      {donor.availability ? "Available" : "Not Available"}
-                    </span>
-                  </div>
-                </div>
-              ))}
-
-              {/* Pagination */}
-              {results.meta.totalPages > 1 && (
-                <div className="mt-6 flex justify-center gap-2">
+                    <p className="mt-4 font-medium text-slate-800">
+                      {donor.district}{donor.upazila ? `, ${donor.upazila}` : ""}
+                    </p>
+                    <p className="mt-2 text-sm text-slate-600">
+                      {donor.eligibility ? "Eligible to donate" : "Eligibility not confirmed"}
+                    </p>
+                  </article>
+                ))}
+              </div>
+              {meta && meta.totalPages > 1 && (
+                <nav className="mt-8 flex items-center justify-center gap-4" aria-label="Donor result pages">
                   <button
-                    className="px-4 py-2 rounded border border-border hover:bg-crimson-50 text-sm disabled:opacity-50"
-                    disabled={filters.page <= 1}
-                    onClick={() => setFilters({ ...filters, page: filters.page > 1 ? filters.page - 1 : 1 })}
+                    onClick={() => void search(meta.page - 1)}
+                    disabled={meta.page <= 1}
+                    className="rounded border border-border px-3 py-2 disabled:opacity-50"
                   >
                     Previous
                   </button>
-                  <span className="text-slate-500">
-                    Page{" "}{filters.page} of {results.meta.totalPages}
-                  </span>
+                  <span className="text-sm text-slate-600">Page {meta.page} of {meta.totalPages}</span>
                   <button
-                    className="px-4 py-2 rounded border border-border hover:bg-crimson-50 text-sm disabled:opacity-50"
-                    disabled={filters.page >= results.meta.totalPages}
-                    onClick={() => setFilters({ ...filters, page: filters.page < results.meta.totalPages ? filters.page + 1 : results.meta.totalPages })}
+                    onClick={() => void search(meta.page + 1)}
+                    disabled={meta.page >= meta.totalPages}
+                    className="rounded border border-border px-3 py-2 disabled:opacity-50"
                   >
                     Next
                   </button>
-                </div>
+                </nav>
               )}
-            </div>
+            </>
           )}
         </section>
       </div>
-    </section>
+    </main>
   );
 }

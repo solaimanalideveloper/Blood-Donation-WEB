@@ -8,6 +8,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { toast } from "react-toastify";
 
 export function PaymentCheckoutPage() {
   const { isAuthenticated, user, role } = useAuth();
@@ -62,6 +63,7 @@ export function PaymentCheckoutPage() {
       const data = result as { data: { sessionId: string } };
       setSessionId(data.data.sessionId);
       setSuccess(true);
+      toast.success("Checkout session created. Payment is not yet confirmed.");
 
       // Navigate to status page
       setTimeout(() => {
@@ -69,7 +71,9 @@ export function PaymentCheckoutPage() {
         router.replace(`/payment-status?session_id=${data.data.sessionId}`);
       }, 1000);
     } catch (err: any) {
-      setError(err.message || "Failed to create checkout session. Please try again.");
+      const message = err.message || "Failed to create checkout session. Please try again.";
+      setError(message);
+      toast.error(message);
       setLoading(false);
     }
   };

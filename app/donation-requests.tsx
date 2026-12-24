@@ -1,176 +1,211 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useAuth } from "../hooks/useAuth";
-import { AnimateOnScroll } from "@/components/ui/animate-on-scroll";
-import { SectionTitle } from "@/components/ui/section-title";
+import { api } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
 
-const MOCK_REQUESTS = [
-  {
-    id: "1",
-    bloodGroup: "O+" as const,
-    district: "Dhaka",
-    upazila: "Savar",
-    units: 3,
-    status: "pending" as const,
-    createdAt: new Date("2024-01-15"),
-  },
-  {
-    id: "2",
-    bloodGroup: "A+" as const,
-    district: "Chittagong",
-    upazila: "Cox's Bazar",
-    units: 2,
-    status: "inprogress" as const,
-    createdAt: new Date("2024-01-10"),
-  },
-  {
-    id: "3",
-    bloodGroup: "B+" as const,
-    district: "Dhaka",
-    upazila: "Gazipur",
-    units: 1,
-    status: "done" as const,
-    createdAt: new Date("2023-12-20"),
-  },
-];
+interface DonationRequest {
+  id: string;
+  bloodGroup: string;
+  district: string;
+  upazila: string;
+  units: number;
+  status: "pending";
+  createdAt: string;
+}
+
+interface RequestFilters {
+  bloodGroup: string;
+  district: string;
+  upazila: string;
+}
+
+const EMPTY_FILTERS: RequestFilters = { bloodGroup: "", district: "", upazila: "" };
 
 export function DonationRequestsPage() {
-  const { isAuthenticated, user } = useAuth();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [requests, setRequests] = useState<any[]>([]);
-  const [filters, setFilters] = useState<{
-    status?: "pending" | "inprogress" | "done" | "canceled";
-    bloodGroup?: "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-";
-    district?: string;
-    upazila?: string;
-  }>({});
+  const { isAuthenticated } = useAuth();
+  const [filters, setFilters] = useState<RequestFilters>(EMPTY_FILTERS);
+  const [requests, setRequests] = useState<DonationRequest[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadRequests = useCallback(async (nextFilters: RequestFilters, nextPage = 1) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await api.get<DonationRequest[]>("/donation-requests", {
+        status: "pending",
+        bloodGroup: nextFilters.bloodGroup || undefined,
+        district: nextFilters.district.trim() || undefined,
+        upazila: nextFilters.upazila.trim() || undefined,
+        page: nextPage,
+        limit: 12,
+        sortBy: "createdAt",
+        sortOrder: "desc",
+      });
+      if (!response.data || !response.meta) {
+        throw new Error("The API returned an incomplete donation request list.");
+      }
+      setRequests(response.data);
+      setPage(response.meta.page);
+      setTotalPages(response.meta.totalPages);
+      setTotal(response.meta.total);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Unable to load requests.");
+      setRequests([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (isAuthenticated && user) {
-      let filtered = MOCK_REQUESTS.filter((r) => {
-        if (user.role === "admin") return true;
-        if (user.role === "donor") return true;
-        if (user.role === "recipient") return true;
-        return false;
-      });
-      if (filters.status) {
-        filtered = filtered.filter((r) => r.status === filters.status);
-      }
-      if (filters.bloodGroup) {
-        filtered = filtered.filter((r) => r.bloodGroup === filters.bloodGroup);
-      }
-      if (filters.district) {
-        filtered = filtered.filter((r) => r.district === filters.district);
-      }
-      if (filters.upazila) {
-        filtered = filtered.filter((r) => r.upazila === filters.upazila);
-      }
-      setRequests(filtered);
-    }
-  }, [isAuthenticated, user, filters]);
+    void loadRequests(EMPTY_FILTERS);
+  }, [loadRequests]);
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void loadRequests(filters);
+  };
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <AnimateOnScroll>
-        <SectionTitle title="Donation Requests" description="Manage and track donation requests" />
-      </AnimateOnScroll>
-
-      <section className="py-8 bg-white/90 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <select
-              onChange={(e: any) => setFilters({ ...filters, status: e.target.value as any })} 
-              className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-              disabled={!isAuthenticated}
-              value={filters.status || ""}
-            >
-              <option value="">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="inprogress">In Progress</option>
-              <option value="done">Done</option>
-              <option value="canceled">Canceled</option>
-            </select>
-            <select
-              onChange={(e: any) => setFilters({ ...filters, bloodGroup: e.target.value as any })} 
-              className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-              disabled={!isAuthenticated}
-              value={filters.bloodGroup || ""}
-            >
-              <option value="">All Blood Groups</option>
-              <option value="A+">A+</option>
-              <option value="A-">A-</option>
-              <option value="B+">B+</option>
-              <option value="B-">B-</option>
-              <option value="AB+">AB+</option>
-              <option value="AB-">AB-</option>
-              <option value="O+">O+</option>
-              <option value="O-">O-</option>
-            </select>
-            <input
-              type="text"
-              placeholder="District"
-              value={filters.district || ""}
-              onChange={(e: any) => setFilters({ ...filters, district: e.target.value })} 
-              className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-              disabled={!isAuthenticated}
-            />
-            <input
-              type="text"
-              placeholder="Upazila"
-              value={filters.upazila || ""}
-              onChange={(e: any) => setFilters({ ...filters, upazila: e.target.value })} 
-              className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-              disabled={!isAuthenticated}
-            />
+    <main className="min-h-screen bg-white/90 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide text-crimson-700">Community needs</p>
+            <h1 className="mt-2 text-3xl font-bold text-slate-900">Blood Donation Requests</h1>
+            <p className="mt-2 text-slate-600">Browse active requests for blood donations near you.</p>
           </div>
+          <Link
+            href={isAuthenticated ? "/dashboard" : "/login"}
+            className="rounded-md bg-crimson-600 px-4 py-2.5 font-medium text-white hover:bg-crimson-700"
+          >
+            {isAuthenticated ? "Open dashboard" : "Sign in to help"}
+          </Link>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 my-8">
-            {requests.length === 0 && (
-              <div className="col-span-full text-center py-12">
-                <p className="text-slate-500 text-lg">
-                  No requests found.{" "}
-                  <Link href="/donation-requests/create" className="text-crimson-600 hover:text-crimson-500 transition-colors">
-                    Create your first request
-                  </Link>
-                </p>
-              </div>
-            )}
-            {requests.map((req) => (
-              <div key={req.id} className="bg-white rounded-xl border border-border/50 p-5 hover:border-crimson-200 transition-colors">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-8 h-8 rounded-lg bg-crimson-100 flex items-center justify-center shrink-0">
-                    <span className="text-xl font-bold text-crimson-600">{req.bloodGroup}</span>
-                  </div>
-                  <div>
-                    <h3 className="font-medium text-slate-700">{req.bloodGroup} Request</h3>
-                    <p className="text-xs text-slate-500">{req.district}, {req.upazila}</p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-2xl font-bold crimson-600">{req.units} units</p>
-                    <p className="text-xs text-slate-500">units</p>
-                  </div>
-                  <span className="text-sm font-medium">
-                    {req.status === "pending"
-                      ? "text-crimson-600"
-                      : req.status === "inprogress"
-                        ? "text-crimson-500"
-                        : req.status === "done"
-                          ? "text-success-600"
-                          : "text-slate-500"
-                    }{req.status}
-                  </span>
-                </div>
-              </div>
+        <form
+          onSubmit={handleSubmit}
+          className="mb-8 grid gap-4 rounded-xl border border-border/70 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <label className="text-sm font-medium text-slate-700">
+            Blood group
+            <select
+              value={filters.bloodGroup}
+              onChange={(event) => setFilters({ ...filters, bloodGroup: event.target.value })}
+              className="mt-1 block w-full rounded-md border border-border bg-white px-3 py-2"
+            >
+              <option value="">All blood groups</option>
+              {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((group) => (
+                <option key={group} value={group}>{group}</option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium text-slate-700">
+            District
+            <input
+              value={filters.district}
+              onChange={(event) => setFilters({ ...filters, district: event.target.value })}
+              className="mt-1 block w-full rounded-md border border-border px-3 py-2"
+              placeholder="Any district"
+            />
+          </label>
+          <label className="text-sm font-medium text-slate-700">
+            Upazila
+            <input
+              value={filters.upazila}
+              onChange={(event) => setFilters({ ...filters, upazila: event.target.value })}
+              className="mt-1 block w-full rounded-md border border-border px-3 py-2"
+              placeholder="Any upazila"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="self-end rounded-md border border-crimson-700 px-4 py-2 font-medium text-crimson-700 hover:bg-crimson-50 disabled:opacity-60"
+          >
+            Apply filters
+          </button>
+        </form>
+
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-slate-800">Pending requests</h2>
+          {!isLoading && !error && <span className="text-sm text-slate-500">{total} found</span>}
+        </div>
+
+        {isLoading ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading requests">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="h-40 animate-pulse rounded-xl bg-slate-100" />
             ))}
           </div>
-        </div>
-      </section>
-    </div>
+        ) : error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-5" role="alert">
+            <p className="text-red-800">{error}</p>
+            <button
+              onClick={() => void loadRequests(filters, page)}
+              className="mt-3 font-medium text-red-900 underline"
+            >
+              Try again
+            </button>
+          </div>
+        ) : requests.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-slate-600">
+            No pending donation requests match your filters.
+          </p>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {requests.map((request) => (
+                <Link
+                  key={request.id}
+                  href={`/donation-requests/${request.id}`}
+                  className="rounded-xl border border-border/70 bg-white p-5 transition hover:border-crimson-300 hover:shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="rounded-full bg-crimson-50 px-3 py-1 text-lg font-bold text-crimson-700">
+                      {request.bloodGroup}
+                    </span>
+                    <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                      Pending
+                    </span>
+                  </div>
+                  <p className="mt-4 font-medium text-slate-800">
+                    {request.district}, {request.upazila}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-600">{request.units} unit(s) needed</p>
+                  <p className="mt-3 text-xs text-slate-500">
+                    Posted {new Date(request.createdAt).toLocaleDateString()}
+                  </p>
+                </Link>
+              ))}
+            </div>
+            {totalPages > 1 && (
+              <nav className="mt-8 flex items-center justify-center gap-4" aria-label="Request pages">
+                <button
+                  onClick={() => void loadRequests(filters, page - 1)}
+                  disabled={page <= 1 || isLoading}
+                  className="rounded border border-border px-3 py-2 disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <span className="text-sm text-slate-600">Page {page} of {totalPages}</span>
+                <button
+                  onClick={() => void loadRequests(filters, page + 1)}
+                  disabled={page >= totalPages || isLoading}
+                  className="rounded border border-border px-3 py-2 disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </nav>
+            )}
+          </>
+        )}
+      </div>
+    </main>
   );
 }

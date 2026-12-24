@@ -8,6 +8,7 @@ import { AnimateOnScroll } from "@/components/ui/animate-on-scroll";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { toast } from "react-toastify";
 
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const commonDistricts = ["Dhaka", "Chittagong", "Sylhet", "Rajshahi", "Khulna", "Barisal", "Rangpur", "Mymensingh"];
@@ -64,6 +65,7 @@ export function DonorProfilePage() {
         setLoading(false);
       } catch (err: any) {
         setError(err.message || "An unexpected error occurred");
+        toast.error("Could not load your profile.");
         setLoading(false);
       }
     }
@@ -105,8 +107,11 @@ export function DonorProfilePage() {
       const result = await res.json();
       setProfile(result.data || profile);
       setEditing(false);
+      toast.success("Profile updated.");
     } catch (err: any) {
-      setError(err.message || "Profile update failed. Please try again.");
+      const message = err.message || "Profile update failed. Please try again.";
+      setError(message);
+      toast.error(message);
     }
   };
 
