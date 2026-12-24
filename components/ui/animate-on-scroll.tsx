@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
  * AnimateOnScroll - Component that triggers animations when scrolled into view
  * 
  * Uses Intersection Observer for scroll detection and CSS class toggling for animations.
- * Restrained, accessible scroll animations that respect prefers-reduced-motion.
+ * Respects prefers-reduced-motion system preference.
  */
 export function AnimateOnScroll({
   children,
@@ -16,11 +16,31 @@ export function AnimateOnScroll({
   animation?: "fade-up" | "fade-down" | "fade-left" | "fade-right" | "pop";
 }) {
   const [visible, setVisible] = useState(false);
-  const elementRef = useRef(null);
+  const elementRef = useRef<HTMLDivElement>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  // Check for reduced-motion preference on mount and via media query listener
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(prefersReducedMotion.matches);
+    
+    const handleChange = (e: MediaQueryListEvent) => {
+      setReducedMotion(e.matches);
+    };
+    
+    prefersReducedMotion.addEventListener?.("change", handleChange);
+    return () => prefersReducedMotion.removeEventListener?.("change", handleChange);
+  }, []);
 
   useEffect(() => {
     const element = elementRef.current;
     if (!element) return;
+
+    // If reduced motion is preferred, show immediately without animation
+    if (reducedMotion) {
+      setVisible(true);
+      return;
+    }
 
     const handleIntersect = (entries: IntersectionObserverEntry[]) => {
       const isIntersecting = entries[0]?.isIntersecting;
@@ -42,7 +62,7 @@ export function AnimateOnScroll({
     }
 
     return () => observer.disconnect();
-  }, [elementRef.current]);
+  }, [reducedMotion]);
 
   const animationClass = {
     "fade-up": "animate-fade-up",
@@ -55,8 +75,8 @@ export function AnimateOnScroll({
   return (
     <div
       ref={elementRef}
-      className={visible ? "transition-all duration-700 fade-up" : "transition-none"}
-      style={{ opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(20px)" }}
+      className={visible ? `transition-${reducedMotion ? "none" : "all"} duration-700 ${animationClass}` : "transition-none"}
+      style={{ opacity: reducedMotion ? 1 : (visible ? 1 : 0), transform: reducedMotion ? "translateY(0)" : (visible ? "translateY(0)" : "translateY(20px)") }}
     >
       {children}
     </div>

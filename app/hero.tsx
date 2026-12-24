@@ -2,20 +2,23 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-
-const isMobile = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent);
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 export function Hero() {
-  const [show3D, setShow3D] = useState(!isMobile);
+  const reducedMotion = useReducedMotion();
+  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
     const handleResize = () => {
-      setShow3D(window.innerWidth > 768);
+      setIsMobile(window.innerWidth <= 768);
     };
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
+
+  // respect reduced-motion: disable 3D effect
+  const show3D = !isMobile && !reducedMotion;
 
   const heroClass =
     show3D
