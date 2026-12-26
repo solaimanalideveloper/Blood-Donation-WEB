@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "react-toastify";
+import { ArrowLeft, Droplet, HeartPulse, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 
 const signInSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -80,67 +81,129 @@ export function LoginPage({
   };
 
   return (
-    <section className="min-h-screen bg-white/90 backdrop-blur-md">
-      <div className="max-w-md mx-auto py-8 px-4 sm:px-6 lg:px-8">
-        <div className="bg-crimson-50 rounded-xl border border-border/50 p-8 sm:p-10 max-w-md">
-          <h2 className="text-2xl font-bold crimson-600 text-center mb-6">
-            Sign In
-          </h2>
+    <main className="min-h-screen bg-[#fffaf8]">
+      <div className="grid min-h-screen lg:grid-cols-[1.08fr_0.92fr]">
+        <section className="relative hidden overflow-hidden bg-crimson-700 px-12 py-10 lg:flex lg:flex-col lg:justify-between xl:px-16">
+          <div className="absolute -left-24 top-24 size-72 rounded-full border-[44px] border-white/5" aria-hidden="true" />
+          <div className="absolute -bottom-32 -right-28 size-96 rounded-full bg-white/5" aria-hidden="true" />
 
-          {(loginError ?? sessionError) && (
-            <div className="mb-4 rounded-lg border border-crimson-200 bg-crimson-50 p-3" role="alert">
-              <p className="text-sm text-crimson-600">{loginError ?? sessionError}</p>
+          <Link href="/" className="relative z-10 flex w-fit items-center gap-3 text-white">
+            <span className="flex size-11 items-center justify-center rounded-xl bg-white text-crimson-700 shadow-lg">
+              <Droplet className="size-6 fill-current" aria-hidden="true" />
+            </span>
+            <span className="text-lg font-extrabold tracking-tight">Blood Donation</span>
+          </Link>
+
+          <div className="relative z-10 max-w-xl py-12">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white/95">
+              <HeartPulse className="size-4" aria-hidden="true" />
+              Every donation matters
+            </span>
+            <h1 className="mt-7 text-5xl font-extrabold leading-[1.08] tracking-tight text-white xl:text-6xl">
+              Your next sign in could help save a life.
+            </h1>
+            <p className="mt-6 max-w-lg text-lg leading-8 text-white/80">
+              Connect with verified requests, donors and hospitals through one secure platform.
+            </p>
+          </div>
+
+          <div className="relative z-10 grid grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+              <ShieldCheck className="size-5 text-white" aria-hidden="true" />
+              <p className="mt-3 text-sm font-bold text-white">Secure account</p>
+              <p className="mt-1 text-xs text-white/70">Protected role-based access</p>
             </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Email */}
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">
-                Email Address
-              </label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="Enter your email"
-                className="block w-full"
-                required
-                autoComplete="email"
-              />
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+              <HeartPulse className="size-5 text-white" aria-hidden="true" />
+              <p className="mt-3 text-sm font-bold text-white">Community impact</p>
+              <p className="mt-1 text-xs text-white/70">Coordinate urgent requests</p>
             </div>
+          </div>
+        </section>
 
-            {/* Password */}
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">
-                Password
-              </label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                placeholder="Enter your password"
-                className="block w-full"
-                required
-                autoComplete="current-password"
-              />
-            </div>
-
-            {/* Submit Button */}
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-3 px-4 bg-crimson-600 text-white font-medium rounded-md hover:bg-crimson-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 focus-visible:ring-offset-2"
+        <section className="flex min-h-screen items-center justify-center px-5 py-8 sm:px-8 lg:px-12">
+          <div className="w-full max-w-md">
+            <Link
+              href="/"
+              className="mb-10 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-crimson-700 lg:hidden"
             >
-              {isSubmitting ? "Signing in..." : "Sign In"}
-            </Button>
-          </form>
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Back to home
+            </Link>
 
-          <p className="mt-6 text-sm text-slate-500 text-center">
-            Don't have an account? <Link href="/register" className="text-crimson-600 hover:text-crimson-500 transition-colors font-medium">Register</Link>
-          </p>
-        </div>
+            <div className="mb-8 lg:hidden">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-crimson-700 text-white shadow-lg">
+                <Droplet className="size-6 fill-current" aria-hidden="true" />
+              </span>
+            </div>
+
+            <div>
+              <p className="text-sm font-bold uppercase tracking-[0.18em] text-crimson-700">Welcome back</p>
+              <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Sign in to your account</h2>
+              <p className="mt-3 text-sm leading-6 text-slate-500">Enter your credentials to continue to your dashboard.</p>
+            </div>
+
+            {(loginError ?? sessionError) && (
+              <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3" role="alert">
+                <p className="text-sm font-medium text-red-700">{loginError ?? sessionError}</p>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+              <div>
+                <label htmlFor="email" className="mb-2 block text-sm font-bold text-slate-700">
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    className="h-12 rounded-xl border-slate-200 bg-white pl-11 pr-4 text-base shadow-sm focus-visible:border-crimson-500 focus-visible:ring-crimson-500/20"
+                    required
+                    autoComplete="email"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="password" className="mb-2 block text-sm font-bold text-slate-700">
+                  Password
+                </label>
+                <div className="relative">
+                  <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                  <Input
+                    id="password"
+                    name="password"
+                    type="password"
+                    placeholder="Enter your password"
+                    className="h-12 rounded-xl border-slate-200 bg-white pl-11 pr-4 text-base shadow-sm focus-visible:border-crimson-500 focus-visible:ring-crimson-500/20"
+                    required
+                    autoComplete="current-password"
+                  />
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="h-12 w-full rounded-xl bg-crimson-700 text-base font-bold text-white shadow-lg shadow-crimson-700/15 hover:bg-crimson-800"
+              >
+                {isSubmitting ? "Signing in..." : "Sign in"}
+              </Button>
+            </form>
+
+            <p className="mt-7 text-center text-sm text-slate-500">
+              Don&apos;t have an account?{" "}
+              <Link href="/register" className="font-bold text-crimson-700 hover:text-crimson-800">
+                Create account
+              </Link>
+            </p>
+          </div>
+        </section>
       </div>
-    </section>
+    </main>
   );
 }

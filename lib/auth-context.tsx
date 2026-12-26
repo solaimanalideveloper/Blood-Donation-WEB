@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import { ApiError, api } from "./api";
 
 export type UserRole = "donor" | "recipient" | "hospital" | "admin" | "volunteer";
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api.post<void>("/auth/sign-out");
     setUser(null);
     setAuthError(null);
+    toast.success("Signed out successfully.");
     router.replace("/login");
   }, [router]);
 
