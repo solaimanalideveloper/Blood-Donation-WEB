@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import { Check, CircleAlert, LoaderCircle, Pencil, UserRound } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -32,6 +33,7 @@ const inputClassName =
 
 export function DonorProfilePage() {
   const { user } = useAuth();
+  const router = useRouter();
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [values, setValues] = useState<DonorProfile>({});
   const [loading, setLoading] = useState(true);
@@ -50,7 +52,11 @@ export function DonorProfilePage() {
         if (!response.data) throw new Error("Your profile was not returned by the server.");
         if (active) {
           setProfile(response.data);
-          setValues(response.data.profile ?? {});
+          const donorProfile = response.data.profile ?? {};
+          setValues({
+            ...donorProfile,
+            lastDonationDate: donorProfile.lastDonationDate?.slice(0, 10) ?? null,
+          });
         }
       } catch (loadError) {
         if (active) {
@@ -81,12 +87,16 @@ export function DonorProfilePage() {
         upazila: values.upazila?.trim() || undefined,
         availability: values.availability ?? false,
         eligibility: values.eligibility ?? false,
-        lastDonationDate: values.lastDonationDate || null,
+        lastDonationDate: values.lastDonationDate?.slice(0, 10) || null,
       };
       await api.patch("/users/me", updates);
-      setProfile((current) => current ? { ...current, profile: { ...values } } : current);
+      setProfile((current) => current ? {
+        ...current,
+        profile: { ...values, lastDonationDate: updates.lastDonationDate },
+      } : current);
       setEditing(false);
       toast.success("Your profile was updated.");
+      router.replace("/dashboard");
     } catch (saveError) {
       setError(
         saveError instanceof ApiError
