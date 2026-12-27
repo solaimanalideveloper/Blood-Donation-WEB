@@ -74,7 +74,7 @@ export function LoginPage({
       } else {
         message = error instanceof Error ? error.message : "Unable to sign in.";
       }
-      toast.error(message);
+      setLoginError(message);
     } finally {
       setIsSubmitting(false);
     }

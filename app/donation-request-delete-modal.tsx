@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "../hooks/useAuth";
 import { useRouter } from "next/navigation";
 import { AnimateOnScroll } from "@/components/ui/animate-on-scroll";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { api } from "@/lib/api";
 
 interface DeleteRequestModalProps {
   requestId: string;
@@ -19,35 +18,21 @@ export function DeleteRequestModal({
   initialStatus,
   onDeleteConfirmed,
 }: DeleteRequestModalProps) {
-  const { isAuthenticated, user, role } = useAuth();
   const router = useRouter();
-
-  const [open, setOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const handleDeleteConfirmed = async () => {
     setIsDeleting(true);
-    setOpen(false);
+    setDeleteError(null);
 
     try {
-      // Delete endpoint not yet implemented in backend
-      // The actual API call would be:
-      // const res = await fetch(`/api/v1/donation-requests/${requestId}`, {
-      //   method: "DELETE",
-      //   credentials: "include",
-      // });
-      //
-      // if (!res.ok) {
-      //   const errData = await res.json();
-      //   throw new Error(errData.message || "Failed to delete request");
-      // }
-
-      // Since the delete endpoint is not implemented, we'll call the callback
-      // to notify the parent component
+      await api.delete<void>(`/donation-requests/${requestId}`);
       onDeleteConfirmed();
-    } catch (err: any) {
-      console.error("Delete error:", err);
-      setOpen(true);
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error ? error.message : "Unable to delete this donation request.",
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -66,10 +51,14 @@ export function DeleteRequestModal({
             <p className="text-sm text-slate-500">Status: {initialStatus}</p>
           </div>
 
+          {deleteError && (
+            <p className="mb-4 text-sm text-red-700" role="alert">{deleteError}</p>
+          )}
+
           <div>
             <Button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => router.back()}
               className="w-full py-2 px-4 bg-white text-slate-600 hover:bg-crimson-50 hover:text-crimson-600 transition-colors rounded-md mb-2"
               aria-label="Close"
             >
@@ -87,8 +76,7 @@ export function DeleteRequestModal({
 
           <div className="mt-4 p-3 bg-crimson-50 rounded border border-border/50 text-crimson-600 text-sm">
             <p className="mb-0">
-              <strong>Note:</strong> The delete endpoint is not yet implemented in the backend.
-              The callback will be triggered once the backend endpoint is available.
+              <strong>Note:</strong> Only pending requests can be deleted.
             </p>
           </div>
         </div>
