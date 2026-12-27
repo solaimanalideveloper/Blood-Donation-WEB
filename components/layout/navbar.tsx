@@ -14,7 +14,8 @@ export function Navbar() {
   const hidePublicNavbar =
     pathname === "/login" ||
     pathname === "/register" ||
-    pathname.startsWith("/dashboard");
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/donation-requests/");
 
   if (hidePublicNavbar) {
     return null;

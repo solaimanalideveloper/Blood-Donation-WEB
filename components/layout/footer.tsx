@@ -14,6 +14,7 @@ const FOOTER_LINKS = [
 export function Footer() {
   const pathname = usePathname();
   const { isAuthenticated } = useAuth();
+  const isDashboardRequestDetail = pathname.startsWith("/donation-requests/");
   const hidePublicFooter =
     pathname === "/login" ||
     pathname === "/register" ||
@@ -25,7 +26,9 @@ export function Footer() {
 
   return (
     <footer
-      className="border-t border-border/50 bg-white/90 backdrop-blur-md py-12 crimson-50"
+      className={`border-t border-border/50 bg-white/90 py-12 crimson-50 backdrop-blur-md ${
+        isDashboardRequestDetail ? "lg:ml-[256px]" : ""
+      }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
@@ -36,7 +39,7 @@ export function Footer() {
               <span className="font-bold text-slate-950">Blood Donation</span>
             </div>
             <p
-              className="text-sm text-slate-500 leading-relafter mt-2 [&_a]:text-crimson-600 [&_a]:underline [&_a]:transition-colors"
+              className="mt-2 text-sm leading-relaxed text-slate-500 [&_a]:text-crimson-600 [&_a]:underline [&_a]:transition-colors"
             >
               A platform connecting blood donors with recipients/hospitals. {" "}
               Enable donation requests, inventory tracking, appointment scheduling,
