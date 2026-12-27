@@ -12,6 +12,8 @@ type RequestStatus = "pending" | "inprogress" | "done" | "canceled";
 interface DonationRequest {
   id: string;
   recipientName?: string;
+  contactNumber?: string;
+  division?: string;
   hospitalName?: string;
   address?: string;
   bloodGroup: string;
@@ -92,7 +94,8 @@ function DonationRequestDetails({ id }: { id: string }) {
             </span>
           </div>
           <dl className="mt-8 grid gap-6 sm:grid-cols-2">
-            <div><dt className="text-sm text-slate-500">Recipient location</dt><dd className="mt-1 font-medium">{request.district}, {request.upazila}</dd></div>
+            {request.contactNumber && <div><dt className="text-sm text-slate-500">Contact number</dt><dd className="mt-1 font-medium"><a href={`tel:${request.contactNumber}`} className="text-crimson-700 underline">{request.contactNumber}</a></dd></div>}
+            <div><dt className="text-sm text-slate-500">Recipient location</dt><dd className="mt-1 font-medium">{[request.division, request.district, request.upazila].filter(Boolean).join(", ")}</dd></div>
             <div><dt className="text-sm text-slate-500">Hospital</dt><dd className="mt-1 font-medium">{request.hospitalName || "Not specified"}</dd></div>
             <div><dt className="text-sm text-slate-500">Full address</dt><dd className="mt-1 font-medium">{request.address || "Not specified"}</dd></div>
             <div><dt className="text-sm text-slate-500">Requested donation date</dt><dd className="mt-1 font-medium">{request.donationDate ? new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(`${request.donationDate.slice(0, 10)}T00:00:00`)) : "Not specified"}</dd></div>

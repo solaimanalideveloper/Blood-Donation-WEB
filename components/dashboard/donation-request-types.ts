@@ -3,6 +3,8 @@ export type BloodGroup = "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-"
 
 export interface DonationRequestFields {
   recipientName: string;
+  contactNumber: string;
+  division: string;
   district: string;
   upazila: string;
   hospitalName: string;
@@ -26,6 +28,8 @@ export interface DonationRequest extends DonationRequestFields {
 
 export const EMPTY_REQUEST_FIELDS: DonationRequestFields = {
   recipientName: "",
+  contactNumber: "",
+  division: "",
   district: "",
   upazila: "",
   hospitalName: "",
@@ -40,6 +44,8 @@ export const EMPTY_REQUEST_FIELDS: DonationRequestFields = {
 export function getRequestFields(request: Partial<DonationRequest>): DonationRequestFields {
   return {
     recipientName: request.recipientName ?? "",
+    contactNumber: request.contactNumber ?? "",
+    division: request.division ?? "",
     district: request.district ?? "",
     upazila: request.upazila ?? "",
     hospitalName: request.hospitalName ?? "",
