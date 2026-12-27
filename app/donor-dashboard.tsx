@@ -160,7 +160,11 @@ export function DonorDashboardOverview() {
           </div>
         ) : (
           <>
-            <DonationRequestsTable requests={requests} onRequestsChange={setRequests} />
+            <DonationRequestsTable
+              requests={requests}
+              onRequestsChange={setRequests}
+              currentDonor={{ name: user?.name, email: user?.email }}
+            />
             <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <p className="text-xs text-slate-500">Showing your latest {requests.length} {requests.length === 1 ? "request" : "requests"}</p>
               <Link href="/dashboard/my-donation-requests" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-[#172B43] transition-colors hover:border-slate-300 hover:bg-slate-50">
