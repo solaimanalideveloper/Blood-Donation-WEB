@@ -26,6 +26,7 @@ export function Navbar() {
     ...(isHome ? [{ href: "/#how-it-works", label: "How it works" }] : []),
     { href: "/donation-requests", label: "Requests" },
     { href: "/search-donors", label: "Find donors" },
+    { href: "/hospitals", label: "Hospitals" },
   ];
 
   const handleSignOut = async () => {

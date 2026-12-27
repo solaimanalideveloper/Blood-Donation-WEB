@@ -232,6 +232,14 @@ export function AdminDashboard() {
             <Search className="size-4" aria-hidden="true" />
             Search donors
           </Link>
+          <Link
+            href="/dashboard/admin/hospitals"
+            onClick={() => setIsMobileNavOpen(false)}
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-950"
+          >
+            <HeartPulse className="size-4" aria-hidden="true" />
+            Hospital management
+          </Link>
         </nav>
 
         <div className="border-t border-slate-100 p-4">
