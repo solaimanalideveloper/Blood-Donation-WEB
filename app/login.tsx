@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "react-toastify";
-import { ArrowLeft, Droplet, HeartPulse, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Droplet, Eye, EyeOff, HeartPulse, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 
 const signInSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -31,6 +31,7 @@ export function LoginPage({
   } = useAuth();
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (!isAuthLoading && isAuthenticated) router.replace("/dashboard");
@@ -177,12 +178,25 @@ export function LoginPage({
                   <Input
                     id="password"
                     name="password"
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     placeholder="Enter your password"
-                    className="h-12 rounded-xl border-slate-200 bg-white pl-11 pr-4 text-base shadow-sm focus-visible:border-crimson-500 focus-visible:ring-crimson-500/20"
+                    className="h-12 rounded-xl border-slate-200 bg-white pl-11 pr-12 text-base shadow-sm focus-visible:border-crimson-500 focus-visible:ring-crimson-500/20"
                     required
                     autoComplete="current-password"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    className="absolute right-3.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500/30"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-5" aria-hidden="true" />
+                    ) : (
+                      <Eye className="size-5" aria-hidden="true" />
+                    )}
+                  </button>
                 </div>
               </div>
 

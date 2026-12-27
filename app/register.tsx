@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "react-toastify";
-import { ArrowLeft, Droplet, HeartPulse, LockKeyhole, Mail, UserRound } from "lucide-react";
+import { ArrowLeft, Droplet, Eye, EyeOff, HeartPulse, LockKeyhole, Mail, UserRound } from "lucide-react";
 
 const schema = z
   .object({
@@ -31,6 +31,8 @@ type FormValues = z.infer<typeof schema>;
 export function RegistrationPage() {
   const router = useRouter();
   const { refresh, isLoading: isAuthLoading, isAuthenticated } = useAuth();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const {
     register,
     handleSubmit,
@@ -168,7 +170,20 @@ export function RegistrationPage() {
               </label>
               <div className="relative">
                 <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                <Input id="password" type="password" autoComplete="new-password" {...register("password")} className="h-12 rounded-xl border-slate-200 bg-white pl-11 text-base shadow-sm" aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "password-error" : undefined} />
+                <Input id="password" type={showPassword ? "text" : "password"} autoComplete="new-password" {...register("password")} className="h-12 rounded-xl border-slate-200 bg-white pl-11 pr-12 text-base shadow-sm" aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "password-error" : undefined} />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="absolute right-3.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500/30"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-5" aria-hidden="true" />
+                  )}
+                </button>
               </div>
               {errors.password && <p id="password-error" className="mt-1 text-sm text-crimson-700">{errors.password.message}</p>}
             </div>
@@ -179,7 +194,20 @@ export function RegistrationPage() {
               </label>
               <div className="relative">
                 <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                <Input id="confirmPassword" type="password" autoComplete="new-password" {...register("confirmPassword")} className="h-12 rounded-xl border-slate-200 bg-white pl-11 text-base shadow-sm" aria-invalid={Boolean(errors.confirmPassword)} aria-describedby={errors.confirmPassword ? "confirm-password-error" : undefined} />
+                <Input id="confirmPassword" type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" {...register("confirmPassword")} className="h-12 rounded-xl border-slate-200 bg-white pl-11 pr-12 text-base shadow-sm" aria-invalid={Boolean(errors.confirmPassword)} aria-describedby={errors.confirmPassword ? "confirm-password-error" : undefined} />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((visible) => !visible)}
+                  className="absolute right-3.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500/30"
+                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                  aria-pressed={showConfirmPassword}
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="size-5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-5" aria-hidden="true" />
+                  )}
+                </button>
               </div>
               {errors.confirmPassword && (
                 <p id="confirm-password-error" className="mt-1 text-sm text-crimson-700">
