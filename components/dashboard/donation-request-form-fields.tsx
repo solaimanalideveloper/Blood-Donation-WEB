@@ -211,7 +211,6 @@ export function DonationRequestFormFields({
           inputMode="tel"
           autoComplete="tel"
           maxLength={30}
-          pattern="[+0-9 ()-]+"
           value={values.contactNumber}
           onChange={(event) => onChange("contactNumber", event.target.value)}
           className={inputClassName}
