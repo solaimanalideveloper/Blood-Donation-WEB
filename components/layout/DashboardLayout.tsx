@@ -32,6 +32,12 @@ const donorNavigation = [
   { href: "/dashboard/funding", label: "Funding", icon: CircleDollarSign },
 ];
 
+const volunteerNavigation = [
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard/all-blood-donation-request", label: "All Blood Donation Requests", icon: FileHeart },
+  { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
+];
+
 export function DashboardLayout({ children, title = "Overview" }: DashboardLayoutProps) {
   const { user, signOut } = useAuth();
   const pathname = usePathname();
@@ -39,14 +45,16 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
-  const navigation = user?.role === "donor"
-    ? donorNavigation
-    : [
+  const navigation = user?.role === "volunteer"
+    ? volunteerNavigation
+    : user?.role === "donor"
+      ? donorNavigation
+      : [
         { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
         { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
         { href: "/donation-requests", label: "Donation Requests", icon: FileHeart },
         { href: "/search-donors", label: "Find Donors", icon: Search },
-      ];
+        ];
 
   const isActive = (href: string) =>
     href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -177,7 +185,7 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
               >
                 <span className="flex size-9 items-center justify-center rounded-full bg-[#172B43] text-sm font-semibold text-white" aria-hidden="true">{avatarInitial}</span>
                 <span className="hidden max-w-36 sm:block">
-                  <span className="block truncate text-sm font-semibold text-[#172B43]">{user?.name || "Donor"}</span>
+                  <span className="block truncate text-sm font-semibold text-[#172B43]">{user?.name || "Account"}</span>
                   <span className="block text-xs capitalize text-slate-500">{user?.role || "Donor"}</span>
                 </span>
                 <ChevronDown className="hidden size-4 text-slate-400 sm:block" aria-hidden="true" />

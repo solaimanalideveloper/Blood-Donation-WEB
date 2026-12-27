@@ -7,6 +7,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { useAuth } from "@/hooks/useAuth";
 import { DonorDashboardOverview } from "@/app/donor-dashboard";
+import { VolunteerDashboard } from "@/app/volunteer-dashboard";
 
 export default function DashboardRoute() {
   const { isLoading, user } = useAuth();
@@ -26,6 +27,8 @@ export default function DashboardRoute() {
     <ProtectedRoute>
       {user?.role === "donor" ? (
         <DonorDashboardOverview />
+      ) : user?.role === "volunteer" ? (
+        <VolunteerDashboard />
       ) : (
         <DashboardLayout title="Overview">
           <section className="mx-auto max-w-5xl">
