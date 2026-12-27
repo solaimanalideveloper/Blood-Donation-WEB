@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { SearchableDropdown } from "@/components/ui/searchable-dropdown";
 import { api, type ApiMeta } from "@/lib/api";
+import { bangladeshDistricts, bangladeshUpazilas } from "@/lib/bangladesh-location";
 
 interface Donor {
   id: string;
@@ -31,6 +33,15 @@ export function SearchDonorsPage() {
   const [hasSearched, setHasSearched] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const selectedDistrict = bangladeshDistricts.find(
+    (district) => district.name === filters.district,
+  );
+  const upazilaOptions = useMemo(
+    () => selectedDistrict
+      ? bangladeshUpazilas.filter((upazila) => upazila.district_id === selectedDistrict.id)
+      : [],
+    [selectedDistrict],
+  );
 
   const search = async (nextPage = 1) => {
     setIsLoading(true);
@@ -92,24 +103,27 @@ export function SearchDonorsPage() {
               ))}
             </select>
           </label>
-          <label className="text-sm font-medium text-slate-700">
-            District
-            <input
-              value={filters.district}
-              onChange={(event) => setFilters({ ...filters, district: event.target.value })}
-              className="mt-1 block w-full rounded-md border border-border px-3 py-2"
-              placeholder="Any district"
-            />
-          </label>
-          <label className="text-sm font-medium text-slate-700">
-            Upazila
-            <input
-              value={filters.upazila}
-              onChange={(event) => setFilters({ ...filters, upazila: event.target.value })}
-              className="mt-1 block w-full rounded-md border border-border px-3 py-2"
-              placeholder="Any upazila"
-            />
-          </label>
+          <SearchableDropdown
+            label="District"
+            value={filters.district}
+            options={bangladeshDistricts}
+            placeholder="Any district"
+            required={false}
+            onSelect={(district) => setFilters((current) => ({
+              ...current,
+              district,
+              upazila: "",
+            }))}
+          />
+          <SearchableDropdown
+            label="Upazila"
+            value={filters.upazila}
+            options={upazilaOptions}
+            placeholder={selectedDistrict ? "Any upazila" : "Choose a district first"}
+            disabled={!selectedDistrict}
+            required={false}
+            onSelect={(upazila) => setFilters((current) => ({ ...current, upazila }))}
+          />
           <div className="flex items-end pb-2 text-sm font-medium text-emerald-800">
             Searching available donors only
           </div>

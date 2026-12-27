@@ -4,8 +4,22 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { bangladeshDivisions, bangladeshDistricts, bangladeshUpazilas } from "@/lib/bangladesh-location";
+
+function getSubmissionErrorMessage(error: unknown) {
+  if (error instanceof ApiError && Array.isArray(error.details)) {
+    const issues = error.details.flatMap((detail) => {
+      if (!detail || typeof detail !== "object" || !("message" in detail) || typeof detail.message !== "string") {
+        return [];
+      }
+      const field = "field" in detail && typeof detail.field === "string" ? `${detail.field}: ` : "";
+      return [`${field}${detail.message}`];
+    });
+    if (issues.length > 0) return `${error.message}: ${issues.join("; ")}`;
+  }
+  return error instanceof Error ? error.message : "Could not submit hospital.";
+}
 
 function AddHospitalForm() {
   const router = useRouter();
@@ -43,7 +57,7 @@ function AddHospitalForm() {
       toast.success("Hospital submitted for admin approval.");
       router.push("/hospitals");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not submit hospital.");
+      toast.error(getSubmissionErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -60,7 +74,7 @@ function AddHospitalForm() {
       <label className="text-sm font-semibold sm:col-span-2">Full Address<textarea name="address" required maxLength={500} rows={3} className="mt-2 w-full rounded-lg border px-3 py-2.5" /></label>
       <label className="text-sm font-semibold">Phone<input name="phone" maxLength={30} className="mt-2 w-full rounded-lg border px-3 py-2.5" /></label>
       <label className="text-sm font-semibold">Email<input name="email" type="email" maxLength={200} className="mt-2 w-full rounded-lg border px-3 py-2.5" /></label>
-      <label className="text-sm font-semibold">Website<input name="website" placeholder="https://" maxLength={300} className="mt-2 w-full rounded-lg border px-3 py-2.5" /></label>
+      <label className="text-sm font-semibold">Website<input name="website" type="url" pattern="https?://.+" title="Enter a URL starting with http:// or https://" placeholder="https://" maxLength={300} className="mt-2 w-full rounded-lg border px-3 py-2.5" /></label>
       <div className="flex flex-wrap items-center gap-5 text-sm font-semibold"><label><input name="emergencyAvailable" type="checkbox" className="mr-2" />Emergency</label><label><input name="icuAvailable" type="checkbox" className="mr-2" />ICU</label><label><input name="ambulanceAvailable" type="checkbox" className="mr-2" />Ambulance</label></div>
       <label className="text-sm font-semibold">Latitude<input name="latitude" type="number" step="any" min="-90" max="90" className="mt-2 w-full rounded-lg border px-3 py-2.5" /></label>
       <label className="text-sm font-semibold">Longitude<input name="longitude" type="number" step="any" min="-180" max="180" className="mt-2 w-full rounded-lg border px-3 py-2.5" /></label>

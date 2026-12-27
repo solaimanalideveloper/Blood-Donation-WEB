@@ -9,9 +9,12 @@ import {
   CircleDollarSign,
   Droplet,
   FileHeart,
+  HeartPulse,
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   UserRound,
   X,
@@ -38,14 +41,25 @@ const volunteerNavigation = [
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
 ];
 
+const adminNavigation = [
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard/all-users", label: "All Users", icon: UserRound },
+  { href: "/dashboard/all-blood-donation-request", label: "All Donation Requests", icon: FileHeart },
+  { href: "/dashboard/admin/hospitals", label: "Hospital Management", icon: HeartPulse },
+  { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
+];
+
 export function DashboardLayout({ children, title = "Overview" }: DashboardLayoutProps) {
   const { user, signOut } = useAuth();
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
-  const navigation = user?.role === "volunteer"
+  const navigation = user?.role === "admin"
+    ? adminNavigation
+    : user?.role === "volunteer"
     ? volunteerNavigation
     : user?.role === "donor"
       ? donorNavigation
@@ -68,6 +82,8 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
     }
   };
 
+  const isCollapsed = sidebarCollapsed && !drawerOpen;
+
   const renderNavigation = () => (
     <>
       <nav aria-label="Dashboard navigation" className="flex-1 space-y-1 px-3 py-5">
@@ -79,14 +95,16 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
               href={href}
               onClick={() => setDrawerOpen(false)}
               aria-current={active ? "page" : undefined}
-              className={`group flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition-colors ${
+              className={`group flex min-h-11 items-center gap-3 rounded-xl text-sm font-medium transition-colors ${
+                  isCollapsed ? "justify-center px-2" : "px-3.5"
+                } ${
                 active
                   ? "bg-[#E54855]/[0.09] text-[#C43643]"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#172B43]"
               }`}
             >
               <Icon className={`size-[18px] shrink-0 ${active ? "text-[#E54855]" : "text-slate-400 group-hover:text-[#172B43]"}`} aria-hidden="true" />
-              {label}
+              <span className={isCollapsed ? "sr-only" : undefined}>{label}</span>
             </Link>
           );
         })}
@@ -95,10 +113,10 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
         <button
           type="button"
           onClick={() => void handleSignOut()}
-          className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-medium text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700"
+          className={`flex min-h-11 w-full items-center gap-3 rounded-xl text-sm font-medium text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700 ${isCollapsed ? "justify-center px-2" : "px-3.5"}`}
         >
           <LogOut className="size-[18px] text-slate-400" aria-hidden="true" />
-          Log out
+          <span className={isCollapsed ? "sr-only" : undefined}>Log out</span>
         </button>
         {signOutError && <p className="mt-2 px-3 text-xs text-red-700" role="alert">{signOutError}</p>}
       </div>
@@ -109,16 +127,16 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#172B43]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] flex-col border-r border-slate-200/80 bg-white lg:flex">
-        <Link href="/dashboard" className="flex h-[76px] items-center gap-3 border-b border-slate-100 px-6">
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-slate-200/80 bg-white transition-[width] duration-200 lg:flex ${sidebarCollapsed ? "w-[80px]" : "w-[256px]"}`}>
+        <Link href="/dashboard" className={`flex h-[76px] items-center gap-3 border-b border-slate-100 ${sidebarCollapsed ? "justify-center px-3" : "px-6"}`}>
           <span className="flex size-10 items-center justify-center rounded-xl bg-[#E54855] text-white shadow-sm">
             <Droplet className="size-[21px] fill-white" aria-hidden="true" />
           </span>
-          <span className="text-[19px] font-extrabold tracking-[-0.04em] text-[#172B43]">Life<span className="text-[#E54855]">Drop</span></span>
+          {!sidebarCollapsed && <span className="text-[19px] font-extrabold tracking-[-0.04em] text-[#172B43]">Life<span className="text-[#E54855]">Drop</span></span>}
         </Link>
         {renderNavigation()}
-        <div className="border-t border-slate-100 px-6 py-4">
-          <p className="text-[11px] font-medium text-slate-400">LifeDrop · Care that connects</p>
+        <div className={`border-t border-slate-100 py-4 ${sidebarCollapsed ? "px-2 text-center" : "px-6"}`}>
+          {!sidebarCollapsed && <p className="text-[11px] font-medium text-slate-400">LifeDrop · Care that connects</p>}
         </div>
       </aside>
 
@@ -147,7 +165,7 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
         </div>
       )}
 
-      <div className="min-h-screen lg:pl-[256px]">
+      <div className={`min-h-screen transition-[padding] duration-200 ${sidebarCollapsed ? "lg:pl-[80px]" : "lg:pl-[256px]"}`}>
         <header className="sticky top-0 z-20 flex h-[76px] items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-md sm:px-7 lg:px-9">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -159,6 +177,17 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
+            {user?.role === "admin" && (
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+                className="hidden size-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#172B43] lg:inline-flex"
+                aria-label={sidebarCollapsed ? "Expand dashboard sidebar" : "Collapse dashboard sidebar"}
+                title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              >
+                {sidebarCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+              </button>
+            )}
             <div className="min-w-0">
               <p className="hidden text-xs font-medium text-slate-400 sm:block">Dashboard <span className="px-1.5">/</span> {title}</p>
               <h1 className="truncate text-base font-bold text-[#172B43] sm:mt-1 sm:text-lg">{title}</h1>
@@ -183,7 +212,11 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
                 aria-expanded={profileMenuOpen}
                 aria-haspopup="menu"
               >
-                <span className="flex size-9 items-center justify-center rounded-full bg-[#172B43] text-sm font-semibold text-white" aria-hidden="true">{avatarInitial}</span>
+                <span
+                  className="flex size-9 items-center justify-center overflow-hidden rounded-full bg-[#172B43] text-sm font-semibold text-white"
+                  aria-hidden="true"
+                  style={user?.avatarUrl ? { backgroundImage: `url("${user.avatarUrl}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+                >{user?.avatarUrl ? "" : avatarInitial}</span>
                 <span className="hidden max-w-36 sm:block">
                   <span className="block truncate text-sm font-semibold text-[#172B43]">{user?.name || "Account"}</span>
                   <span className="block text-xs capitalize text-slate-500">{user?.role || "Donor"}</span>

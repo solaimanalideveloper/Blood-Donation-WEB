@@ -1,27 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { useAuth } from "@/hooks/useAuth";
 import { DonorDashboardOverview } from "@/app/donor-dashboard";
 import { VolunteerDashboard } from "@/app/volunteer-dashboard";
+import { AdminOverview } from "@/app/admin-overview";
 
 export default function DashboardRoute() {
-  const { isLoading, user } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!isLoading && user?.role === "admin") {
-      router.replace("/dashboard/admin");
-    }
-  }, [isLoading, router, user?.role]);
-
-  if (isLoading || user?.role === "admin") {
-    return <div className="min-h-screen bg-[#F5F7FA] p-8 text-slate-600">Opening your dashboard...</div>;
-  }
+  const { user } = useAuth();
+  if (user?.role === "admin") return <AdminOverview />;
 
   return (
     <ProtectedRoute>

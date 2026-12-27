@@ -1,12 +1,5 @@
-"use client";
-
-import { AdminDashboard } from "@/app/admin-dashboard";
-import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { redirect } from "next/navigation";
 
 export default function AdminDashboardRoute() {
-  return (
-    <ProtectedRoute allowedRoles={["admin"]}>
-      <AdminDashboard />
-    </ProtectedRoute>
-  );
+  redirect("/dashboard");
 }
