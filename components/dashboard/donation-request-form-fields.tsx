@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, Search } from "lucide-react";
 import type { DonationRequestFields } from "./donation-request-types";
 import { bangladeshDivisions, bangladeshDistricts, bangladeshUpazilas } from "@/lib/bangladesh-location";
 import { api } from "@/lib/api";
@@ -8,7 +9,102 @@ import { api } from "@/lib/api";
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
 
 const inputClassName =
-  "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-[#172B43] outline-none transition placeholder:text-slate-400 focus:border-[#E54855] focus:ring-4 focus:ring-[#E54855]/10 disabled:bg-slate-50";
+  "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-[#172B43] outline-none transition placeholder:text-slate-400 focus:border-[#E54855] focus:ring-2 focus:ring-[#E54855]/10 disabled:bg-slate-50";
+
+type SearchOption = { id: string; name: string; bn_name?: string };
+
+function SearchableDropdown({
+  label,
+  value,
+  options,
+  placeholder,
+  disabled = false,
+  onSelect,
+  onSearch,
+}: {
+  label: string;
+  value: string;
+  options: SearchOption[];
+  placeholder: string;
+  disabled?: boolean;
+  onSelect: (value: string) => void;
+  onSearch?: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const filteredOptions = options.filter((option) =>
+    `${option.name} ${option.bn_name ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  );
+
+  return (
+    <label className="relative block text-sm font-medium text-[#172B43]">
+      {label}
+      <span className="relative block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+        <input
+          required
+          role="combobox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          aria-controls={`${label.toLowerCase()}-options`}
+          value={open ? query : value}
+          disabled={disabled}
+          autoComplete="off"
+          onFocus={() => {
+            setQuery("");
+            onSearch?.("");
+            setOpen(true);
+          }}
+          onBlur={() => {
+            window.setTimeout(() => {
+              setOpen(false);
+              setQuery("");
+            }, 120);
+          }}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            onSearch?.(event.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setOpen(false);
+          }}
+          className={`${inputClassName} pr-9 pl-9`}
+          placeholder={placeholder}
+        />
+        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+      </span>
+      {open && !disabled && (
+        <ul
+          id={`${label.toLowerCase()}-options`}
+          role="listbox"
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+        >
+          {filteredOptions.slice(0, 60).map((option) => (
+            <li key={option.id} role="option" aria-selected={value === option.name}>
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onSelect(option.name);
+                  setOpen(false);
+                  setQuery("");
+                }}
+                className="flex min-h-9 w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm hover:bg-rose-50"
+              >
+                <span>{option.name}</span>
+                {option.bn_name && <span className="text-xs text-slate-500">{option.bn_name}</span>}
+              </button>
+            </li>
+          ))}
+          {filteredOptions.length === 0 && (
+            <li className="px-3 py-2 text-sm text-slate-500">No matching options</li>
+          )}
+        </ul>
+      )}
+    </label>
+  );
+}
 
 export function DonationRequestFormFields({
   values,
@@ -18,29 +114,53 @@ export function DonationRequestFormFields({
   onChange: (field: keyof DonationRequestFields, value: string | number) => void;
 }) {
   const [hospitals, setHospitals] = useState<Array<{ id: string; name: string }>>([]);
+  const [hospitalSearch, setHospitalSearch] = useState("");
+  const [hospitalError, setHospitalError] = useState("");
+  const [minimumDate, setMinimumDate] = useState("");
 
   const division = bangladeshDivisions.find((item) => item.name === values.division);
   const districts = useMemo(
-    () => bangladeshDistricts.filter((item) => !division || item.division_id === division.id),
+    () => division ? bangladeshDistricts.filter((item) => item.division_id === division.id) : [],
     [division],
   );
   const district = districts.find((item) => item.name === values.district);
   const upazilas = useMemo(
-    () => bangladeshUpazilas.filter((item) => !district || item.district_id === district.id),
+    () => district ? bangladeshUpazilas.filter((item) => item.district_id === district.id) : [],
     [district],
   );
+  const upazila = upazilas.find((item) => item.name === values.upazila);
 
   useEffect(() => {
-    api.get<Array<{ id: string; name: string }>>("/hospitals", {
-      status: "approved",
-      divisionId: division?.id,
-      districtId: district?.id,
-      upazilaId: upazilas.find((item) => item.name === values.upazila)?.id,
-      page: 1,
-      limit: 50,
-    }).then((response) => setHospitals(response.data ?? []))
-      .catch(() => setHospitals([]));
-  }, [division?.id, district?.id, values.upazila, upazilas]);
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    setMinimumDate(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`);
+  }, []);
+
+  useEffect(() => {
+    if (!division || !district || !upazila) {
+      setHospitals([]);
+      setHospitalError("");
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      api.get<Array<{ id: string; name: string }>>("/hospitals", {
+        status: "approved",
+        divisionId: division.id,
+        districtId: district.id,
+        upazilaId: upazila.id,
+        search: hospitalSearch.trim() || undefined,
+        page: 1,
+        limit: 50,
+      }).then((response) => {
+        setHospitals(response.data ?? []);
+        setHospitalError("");
+      }).catch((error: unknown) => {
+        setHospitalError(error instanceof Error ? error.message : "Could not load hospitals.");
+      });
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [division, district, upazila, hospitalSearch]);
 
   return (
     <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2">
@@ -90,89 +210,57 @@ export function DonationRequestFormFields({
         </select>
       </label>
 
-      <label className="text-sm font-medium text-[#172B43]">
-        Division
-        <input
-          required
-          maxLength={100}
-          list="division-options"
-          value={values.division}
-          onChange={(event) => {
-            onChange("division", event.target.value);
-            onChange("district", "");
-            onChange("upazila", "");
-            onChange("hospitalName", "");
-          }}
-          className={inputClassName}
-          placeholder="Search or select division"
-        />
-        <datalist id="division-options">
-          {bangladeshDivisions.map((item) => (
-            <option key={item.id} value={item.name}>{item.bn_name}</option>
-          ))}
-        </datalist>
-      </label>
+      <SearchableDropdown
+        label="Division"
+        value={values.division}
+        options={bangladeshDivisions}
+        placeholder="Search division"
+        onSelect={(value) => {
+          onChange("division", value);
+          onChange("district", "");
+          onChange("upazila", "");
+          onChange("hospitalName", "");
+        }}
+      />
 
-      <label className="text-sm font-medium text-[#172B43]">
-        District
-        <input
-          required
-          maxLength={100}
-          list="district-options"
-          value={values.district}
-          onChange={(event) => {
-            onChange("district", event.target.value);
-            onChange("upazila", "");
-            onChange("hospitalName", "");
-          }}
-          className={inputClassName}
-          placeholder="Search or select district"
-        />
-        <datalist id="district-options">
-          {districts.map((item) => (
-            <option key={item.id} value={item.name}>{item.bn_name}</option>
-          ))}
-        </datalist>
-      </label>
+      <SearchableDropdown
+        label="District"
+        value={values.district}
+        options={districts}
+        disabled={!division}
+        placeholder={division ? "Search district" : "Select division first"}
+        onSelect={(value) => {
+          onChange("district", value);
+          onChange("upazila", "");
+          onChange("hospitalName", "");
+        }}
+      />
 
-      <label className="text-sm font-medium text-[#172B43]">
-        Upazila
-        <input
-          required
-          maxLength={100}
-          list="upazila-options"
-          value={values.upazila}
-          onChange={(event) => {
-            onChange("upazila", event.target.value);
-            onChange("hospitalName", "");
-          }}
-          className={inputClassName}
-          placeholder="Search or select upazila"
-        />
-        <datalist id="upazila-options">
-          {upazilas.map((item) => (
-            <option key={item.id} value={item.name}>{item.bn_name}</option>
-          ))}
-        </datalist>
-      </label>
+      <SearchableDropdown
+        label="Upazila"
+        value={values.upazila}
+        options={upazilas}
+        disabled={!district}
+        placeholder={district ? "Search upazila" : "Select district first"}
+        onSelect={(value) => {
+          onChange("upazila", value);
+          onChange("hospitalName", "");
+          setHospitalSearch("");
+        }}
+      />
 
-      <label className="text-sm font-medium text-[#172B43]">
-        Hospital
-        <input
-          required
-          maxLength={200}
-          list="hospital-options"
+      <div>
+        <SearchableDropdown
+          label="Hospital"
           value={values.hospitalName}
-          onChange={(event) => onChange("hospitalName", event.target.value)}
-          className={inputClassName}
-          placeholder="Search or select hospital"
+          options={hospitals}
+          disabled={!upazila}
+          placeholder={upazila ? "Search hospital" : "Select upazila first"}
+          onSelect={(value) => onChange("hospitalName", value)}
+          onSearch={setHospitalSearch}
         />
-        <datalist id="hospital-options">
-          {hospitals.map((item) => (
-            <option key={item.id} value={item.name} />
-          ))}
-        </datalist>
-      </label>
+        {hospitalError && <p className="mt-1 text-xs text-red-700" role="alert">{hospitalError}</p>}
+      </div>
 
       <label className="text-sm font-medium text-[#172B43]">
         Units needed
@@ -206,7 +294,7 @@ export function DonationRequestFormFields({
           required
           type="date"
           lang="en-GB"
-          min={new Date().toISOString().slice(0, 10)}
+          min={minimumDate || undefined}
           value={values.donationDate}
           onChange={(event) => onChange("donationDate", event.target.value)}
           className={inputClassName}
