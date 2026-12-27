@@ -11,11 +11,17 @@ type RequestStatus = "pending" | "inprogress" | "done" | "canceled";
 
 interface DonationRequest {
   id: string;
+  recipientName?: string;
+  hospitalName?: string;
+  address?: string;
   bloodGroup: string;
   district: string;
   upazila: string;
   units: number;
   status: RequestStatus;
+  donationDate?: string;
+  donationTime?: string;
+  requestMessage?: string;
   createdAt: string;
   donorSnapshot?: {
     name: string;
@@ -72,18 +78,33 @@ function DonationRequestDetails({ id }: { id: string }) {
         <section className="mx-auto max-w-4xl rounded-xl border border-border/70 bg-white p-6 sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-sm uppercase tracking-wide text-slate-500">Blood group</p>
-              <h1 className="mt-1 text-4xl font-bold text-crimson-700">{request.bloodGroup}</h1>
+              <p className="text-sm uppercase tracking-wide text-slate-500">Donation request</p>
+              <h2 className="mt-1 text-2xl font-bold text-[#172B43]">{request.recipientName || "Recipient request"}</h2>
+              <p className="mt-1 font-semibold text-[#C43643]">{request.bloodGroup} blood · {request.units} {request.units === 1 ? "unit" : "units"}</p>
             </div>
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold capitalize text-amber-800">
-              {request.status}
+            <span className={`rounded-full px-3 py-1 text-sm font-semibold ${
+              request.status === "pending" ? "bg-amber-50 text-amber-800" :
+                request.status === "inprogress" ? "bg-sky-50 text-sky-800" :
+                  request.status === "done" ? "bg-emerald-50 text-emerald-800" :
+                    "bg-slate-100 text-slate-600"
+            }`}>
+              {request.status === "inprogress" ? "In Progress" : request.status.charAt(0).toUpperCase() + request.status.slice(1)}
             </span>
           </div>
           <dl className="mt-8 grid gap-6 sm:grid-cols-2">
-            <div><dt className="text-sm text-slate-500">Location</dt><dd className="mt-1 font-medium">{request.district}, {request.upazila}</dd></div>
-            <div><dt className="text-sm text-slate-500">Units needed</dt><dd className="mt-1 font-medium">{request.units}</dd></div>
+            <div><dt className="text-sm text-slate-500">Recipient location</dt><dd className="mt-1 font-medium">{request.district}, {request.upazila}</dd></div>
+            <div><dt className="text-sm text-slate-500">Hospital</dt><dd className="mt-1 font-medium">{request.hospitalName || "Not specified"}</dd></div>
+            <div><dt className="text-sm text-slate-500">Full address</dt><dd className="mt-1 font-medium">{request.address || "Not specified"}</dd></div>
+            <div><dt className="text-sm text-slate-500">Requested donation date</dt><dd className="mt-1 font-medium">{request.donationDate ? new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(`${request.donationDate.slice(0, 10)}T00:00:00`)) : "Not specified"}</dd></div>
+            <div><dt className="text-sm text-slate-500">Requested donation time</dt><dd className="mt-1 font-medium">{request.donationTime || "Not specified"}</dd></div>
             <div><dt className="text-sm text-slate-500">Posted</dt><dd className="mt-1 font-medium">{new Date(request.createdAt).toLocaleDateString()}</dd></div>
           </dl>
+          {request.requestMessage && (
+            <section className="mt-8 border-t border-border pt-6">
+              <h3 className="font-semibold text-slate-900">Request message</h3>
+              <p className="mt-2 whitespace-pre-wrap text-slate-600">{request.requestMessage}</p>
+            </section>
+          )}
           {request.donorSnapshot && (
             <section className="mt-8 border-t border-border pt-6">
               <h2 className="font-semibold text-slate-900">Donor details</h2>

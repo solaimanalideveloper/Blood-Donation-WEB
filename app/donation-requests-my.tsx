@@ -1,218 +1,177 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useAuth } from "../hooks/useAuth";
-import { useRouter } from "next/navigation";
-import { AnimateOnScroll } from "@/components/ui/animate-on-scroll";
-import { SectionTitle } from "@/components/ui/section-title";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight, CircleAlert, FileHeart, LoaderCircle, Plus } from "lucide-react";
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { DonationRequestsTable } from "@/components/dashboard/donation-requests-table";
+import type { DonationRequest, DonationStatus } from "@/components/dashboard/donation-request-types";
+import { ApiError, api, type ApiMeta } from "@/lib/api";
 
-const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
-const statusOptions = ["pending", "inprogress", "done", "canceled"];
+const pageSize = 10;
 
-interface RequestItem {
-  id: string;
-  bloodGroup: string;
-  district: string;
-  upazila: string;
-  units: number;
-  status: string;
-  createdAt: Date;
+interface RequestsResponse {
+  data: DonationRequest[];
+  meta: ApiMeta;
 }
 
 export function MyDonationRequestsTable() {
-  const { isAuthenticated, user, role } = useAuth();
-  const router = useRouter();
-
-  if (!isAuthenticated || !(role === "donor" || role === "recipient")) {
-    router.replace("/login");
-    return null;
-  }
-
-  const [statusFilter, setStatusFilter] = useState("");
-  const [bloodGroupFilter, setBloodGroupFilter] = useState("");
-  const [requests, setRequests] = useState<RequestItem[]>([]);
+  const [status, setStatus] = useState<"" | DonationStatus>("");
+  const [page, setPage] = useState(1);
+  const [requests, setRequests] = useState<DonationRequest[]>([]);
+  const [meta, setMeta] = useState<ApiMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const loadRequests = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await api.get<DonationRequest[]>("/donation-requests", {
+        page,
+        limit: pageSize,
+        sortBy: "createdAt",
+        sortOrder: "desc",
+        status: status || undefined,
+      });
+      if (!response.data || !response.meta) {
+        throw new Error("The donation request response was incomplete. Please try again.");
+      }
+      setRequests(response.data);
+      setMeta(response.meta);
+    } catch (loadError) {
+      setError(
+        loadError instanceof ApiError
+          ? loadError.message
+          : loadError instanceof Error
+            ? loadError.message
+            : "Unable to load your donation requests.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [page, status]);
 
   useEffect(() => {
-    async function fetchRequests() {
-      setLoading(true);
-      setError(null);
+    void loadRequests();
+  }, [loadRequests, reloadKey]);
 
-      try {
-        const url = new URL("/api/v1/donation-requests", window.location.origin);
-        if (statusFilter) url.searchParams.append("status", statusFilter);
-        if (bloodGroupFilter) url.searchParams.append("bloodGroup", bloodGroupFilter);
-
-        const res = await fetch(url.toString(), {
-          credentials: "include",
-          headers: { "Accept": "application/json" },
-        });
-
-        if (!res.ok) {
-          const errTxt = await res.text();
-          throw new Error(errTxt || "Failed to load requests");
-        }
-
-        const result = await res.json();
-        setRequests(result.data || []);
-        setLoading(false);
-      } catch (err: any) {
-        setError(err.message || "An unexpected error occurred");
-        setLoading(false);
-      }
-    }
-
-    fetchRequests();
-  }, [statusFilter, bloodGroupFilter]);
-
-  if (loading) {
-    return <div className="min-h-screen p-8">Loading my donation requests...</div>;
-  }
-
-  if (error && !requests.length) {
-    return (
-      <div className="min-h-screen bg-crimson-50 rounded-xl p-6 border border-border/50">
-        <p className="text-crimson-600 text-sm">
-          <svg className="w-5 h-5 mr-2 inline-block align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="15" y1="9" x2="9" y2="15"></line>
-            <line x1="9" y1="9" x2="15" y2="15"></line>
-          </svg>
-          Error: {error}
-        </p>
-        <a href="/dashboard" className="text-crimson-600 hover:text-crimson-500 transition-colors">
-          Back to Dashboard
-        </a>
-      </div>
-    );
-  }
+  const onRequestsChange = (updated: DonationRequest[]) => {
+    setRequests(updated);
+    if (updated.length === 0 && page > 1) setPage((current) => current - 1);
+    else void loadRequests();
+  };
 
   return (
-    <section className="py-8 bg-white/90 backdrop-blur-md">
-      <AnimateOnScroll>
-        <SectionTitle title="My Donation Requests" description="Your donation requests management" />
-      </AnimateOnScroll>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px:8">
-        {/* Filters */}
-        <div className="bg-crimson-50 rounded-xl border border-border/50 p-6 mb-6">
-          <h3 className="text-font-bold crimson-600 mb-4">Filters</h3>
-          <form className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Status</label>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                >
-                  <option value="">All statuses</option>
-                  {statusOptions.map((status) => (
-                    <option key={status} value={status}>
-                      {status.charAt(0).toUpperCase() + status.slice(1)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Blood Group</label>
-                <select
-                  value={bloodGroupFilter}
-                  onChange={(e) => setBloodGroupFilter(e.target.value)}
-                  className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                >
-                  <option value="">All blood groups</option>
-                  {bloodGroups.map((bg) => (
-                    <option key={bg} value={bg}>
-                      {bg}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </form>
+    <ProtectedRoute allowedRoles={["donor"]}>
+      <DashboardLayout title="My Donation Requests">
+        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-sm font-medium text-slate-500">Keep track of your requests and their progress.</p>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#172B43]">My donation requests</h2>
+          </div>
+          <Link
+            href="/dashboard/create-donation-request"
+            className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-[#E54855] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#ce3947] sm:self-auto"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Create request
+          </Link>
         </div>
 
-        {/* Requests Table */}
-        <div className="rounded-xl border border-border/50 overflow-hidden">
-          {requests.length === 0 ? (
-            <div className="p-8 text-center text-slate-500">
-              <p>No donation requests found</p>
+        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(23,43,67,0.04)]">
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-[#E54855]/[0.09] text-[#E54855]">
+                <FileHeart className="size-[19px]" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 className="font-bold text-[#172B43]">Request history</h3>
+                <p className="mt-0.5 text-sm text-slate-500">{meta ? `${meta.total} total ${meta.total === 1 ? "request" : "requests"}` : "Your donation requests"}</p>
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-600">
+              Status
+              <select
+                value={status}
+                onChange={(event) => {
+                  setPage(1);
+                  setStatus(event.target.value as "" | DonationStatus);
+                }}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#172B43] outline-none focus:border-[#E54855] focus:ring-4 focus:ring-[#E54855]/10"
+              >
+                <option value="">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="inprogress">In Progress</option>
+                <option value="done">Done</option>
+                <option value="canceled">Canceled</option>
+              </select>
+            </label>
+          </div>
+
+          {loading ? (
+            <div className="space-y-3 p-5" aria-label="Loading requests" aria-busy="true">
+              <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
+              {Array.from({ length: 5 }, (_, index) => <div key={index} className="h-12 animate-pulse rounded-lg bg-slate-100" />)}
+            </div>
+          ) : error ? (
+            <div className="m-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-4" role="alert">
+              <CircleAlert className="mt-0.5 size-5 shrink-0 text-red-600" aria-hidden="true" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-red-800">Could not load requests</p>
+                <p className="mt-1 text-sm text-red-700">{error}</p>
+              </div>
+              <button type="button" onClick={() => setReloadKey((key) => key + 1)} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-red-800 hover:bg-red-100">Retry</button>
+            </div>
+          ) : requests.length === 0 ? (
+            <div className="px-5 py-12 text-center">
+              <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                <FileHeart className="size-6" aria-hidden="true" />
+              </span>
+              <h3 className="mt-4 font-bold text-[#172B43]">{status ? "No requests match this status" : "No donation requests yet"}</h3>
+              <p className="mt-1 text-sm text-slate-500">{status ? "Try another filter or view all of your requests." : "Create your first request to get started."}</p>
+              {!status && (
+                <Link href="/dashboard/create-donation-request" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#E54855] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#ce3947]">
+                  <Plus className="size-4" aria-hidden="true" />
+                  Create Donation Request
+                </Link>
+              )}
             </div>
           ) : (
-            <table className="min-w-full divide divide-border/50">
-              <thead>
-                <tr className="border-b border-border/50">
-                  <th className="p-3 text-left text-font-medium text-slate-700">Request ID</th>
-                  <th className="p-3 text-left text-font-medium text-slate-700">Blood Group</th>
-                  <th className="p-3 text-left text-font-medium text-slate-700">District</th>
-                  <th className="p-3 text-left text-font-medium text-slate-700">Upazila</th>
-                  <th className="p-3 text-left text-font-medium text-slate-700">Units</th>
-                  <th className="p-3 text-left text-font-medium text-slate-700">Status</th>
-                  <th className="p-3 text-left text-font-medium text-slate-700">Created</th>
-                  <th className="p-3 text-left text-font-medium text-slate-700"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((req) => (
-                  <tr key={req.id} className="border-b border-border/50 hover:bg-crimson-50 transition-colors">
-                    <td className="p-3 font-medium text-slate-700">
-                      <a
-                        href={`/donation-requests/${req.id}`}
-                        className="text-crimson-600 hover:text-crimson-500 transition-colors"
-                      >
-                        {req.id}
-                      </a>
-                    </td>
-                    <td className="p-3">
-                      <span className="text-crimson-600 font-medium">{req.bloodGroup}</span>
-                    </td>
-                    <td className="p-3">{req.district}</td>
-                    <td className="p-3">{req.upazila}</td>
-                    <td className="p-3">
-                      <span className="text-crimson-600">{req.units} units</span>
-                    </td>
-                    <td className="p-3">
-                      <span className={
-                        req.status === "pending"
-                          ? "text-crimson-600"
-                          : req.status === "inprogress"
-                            ? "text-crimson-500"
-                            : req.status === "done"
-                              ? "text-success-600"
-                              : "text-crimson-400"
-                      }>
-                        {req.status}
-                      </span>
-                    </td>
-                    <td className="p-3">
-                      <span className="text-slate-500 text-sm">{req.createdAt.toLocaleDateString()}</span>
-                    </td>
-                    <td className="p-3">
-                      <Button
-                        size="icon"
-                        aria-label="View request details"
-                        disabled={req.status === "done"}
-                      >
-                        <svg className="w-4 h-4 text-crimson-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                          <line x1="3" y1="6" x2="21" y2="6"></line>
-                          <line x1="3" y1="12" x2="21" y2="12"></line>
-                          <line x1="3" y1="18" x2="21" y2="18"></line>
-                        </svg>
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <>
+              <DonationRequestsTable requests={requests} onRequestsChange={onRequestsChange} />
+              {meta && meta.totalPages > 1 && (
+                <div className="flex items-center justify-between border-t border-slate-100 px-5 py-4 sm:px-6">
+                  <p className="text-sm text-slate-500">Page {meta.page} of {meta.totalPages}</p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={page <= 1 || loading}
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ArrowLeft className="size-4" aria-hidden="true" />
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={page >= meta.totalPages || loading}
+                      onClick={() => setPage((current) => Math.min(meta.totalPages, current + 1))}
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Next
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
-        </div>
-      </div>
-    </section>
+        </section>
+        {loading && <LoaderCircle className="sr-only animate-spin" aria-hidden="true" />}
+      </DashboardLayout>
+    </ProtectedRoute>
   );
 }

@@ -1,206 +1,124 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "../hooks/useAuth";
 import { useRouter } from "next/navigation";
-import { AnimateOnScroll } from "@/components/ui/animate-on-scroll";
-import { SectionTitle } from "@/components/ui/section-title";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { toast } from "react-toastify";
+import { ArrowLeft, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { DonationRequestFormFields } from "@/components/dashboard/donation-request-form-fields";
+import {
+  EMPTY_REQUEST_FIELDS,
+  type DonationRequestFields,
+  type DonationStatus,
+} from "@/components/dashboard/donation-request-types";
+import { ApiError, api } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
 
-const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+const readOnlyFieldClass =
+  "mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-600";
 
 export function DonationRequestCreateForm() {
-  const { isAuthenticated, user, role } = useAuth();
+  const { user } = useAuth();
   const router = useRouter();
-
-  if (!isAuthenticated || !(role === "donor" || role === "recipient")) {
-    router.replace("/login");
-    return null;
-  }
-
-  const [bloodGroup, setBloodGroup] = useState("");
-  const [district, setDistrict] = useState("");
-  const [upazila, setUpazila] = useState("");
-  const [units, setUnits] = useState("");
-  const [hospitalId, setHospitalId] = useState<string | null>(null);
-  const [appointmentId, setAppointmentId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [values, setValues] = useState<DonationRequestFields>(EMPTY_REQUEST_FIELDS);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitRequest = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
     setError(null);
-    setLoading(true);
-
     try {
-      const res = await fetch("/api/v1/donation-requests", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bloodGroup,
-          district,
-          upazila,
-          units: Number(units),
-          hospitalId: hospitalId || null,
-          appointmentId: appointmentId || null,
-        }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.message || "Failed to create request");
-      }
-
-      const result = await res.json();
-      setSuccess(true);
-      toast.success("Donation request created.");
-      setTimeout(() => {
-        setSuccess(false);
-        router.replace("/donation-requests");
-      }, 2000);
-    } catch (err: any) {
-      const message = err.message || "Failed to create request. Please try again.";
-      setError(message);
-      toast.error(message);
-      setLoading(false);
+      const response = await api.post<{ id: string; status: DonationStatus }>(
+        "/donation-requests",
+        { ...values, units: Number(values.units) },
+      );
+      if (!response.data?.id) throw new Error("The new donation request was not returned by the server.");
+      toast.success("Your donation request has been created.");
+      router.replace("/dashboard/my-donation-requests");
+    } catch (submitError) {
+      setError(
+        submitError instanceof ApiError
+          ? submitError.message
+          : submitError instanceof Error
+            ? submitError.message
+            : "Unable to create your request.",
+      );
+      setSaving(false);
     }
   };
 
-  if (loading) {
-    return <div className="min-h-screen p-8">Creating donation request...</div>;
-  }
-
-  if (error && !success) {
-    return (
-      <div className="min-h-screen bg-crimson-50 rounded-xl p-6 border border-border/50">
-        <p className="text-crimson-600 text-sm">
-          <svg className="w-5 h-5 mr-2 inline-block align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="15" y1="9" x2="9" y2="15"></line>
-            <line x1="9" y1="9" x2="15" y2="15"></line>
-          </svg>
-          Error: {error}
-        </p>
-        <a href="/donation-requests" className="text-crimson-600 hover:text-crimson-500 transition-colors">
-          Back to requests
-        </a>
-      </div>
-    );
-  }
+  const updateValue = (field: keyof DonationRequestFields, value: string | number) => {
+    setValues((current) => ({ ...current, [field]: value }));
+  };
 
   return (
-    <section className="py-8 bg-white/90 backdrop-blur-md">
-      <AnimateOnScroll>
-        <SectionTitle title="Create Donation Request" description="Request blood donation" />
-      </AnimateOnScroll>
-
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px:8">
-        <div className="bg-crimson-50 rounded-xl border border-border/50 p-6 sm:p:8">
-          <h2 className="text-2xl font-bold crimson-600 mb-6">New Donation Request</h2>
-
-          {success && (
-            <div className="bg-crimson-100 rounded-xl p-4 mb-6 border border-crimson-200">
-              <p className="text-crimson-600">
-                <svg className="w-5 h-5 mr-2 inline-block align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="18" y1="6" x2="6" y2="6"></line>
-                  <line x1="18" y1="18" x2="6" y2="18"></line>
-                </svg>
-                Request created successfully!
-              </p>
-            </div>
-          )}
-
-          {error && !success && (
-            <p className="text-crimson-600 text-sm mb-4">
-              <svg className="w-5 h-5 mr-2 inline-block align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="15" y1="9" x2="9" y2="15"></line>
-                <line x1="9" y1="9" x2="15" y2="15"></line>
-              </svg>
-              {error}
-            </p>
-          )}
-
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Blood Group</label>
-              <select
-                value={bloodGroup}
-                onChange={(e) => setBloodGroup(e.target.value as string)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-              >
-                <option value="">Select blood group</option>
-                {bloodGroups.map((bg) => (
-                  <option key={bg} value={bg}>
-                    {bg}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">District</label>
-              <Input
-                value={district}
-                onChange={(e) => setDistrict(e.target.value as string)}
-                className="block w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                placeholder="District"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Upazila</label>
-              <Input
-                value={upazila}
-                onChange={(e) => setUpazila(e.target.value as string)}
-                className="block w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                placeholder="Upazila"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Units</label>
-              <Input
-                type="number"
-                value={units}
-                onChange={(e) => setUnits(e.target.value as string)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                min="1"
-                placeholder="Number of units"
-              />
-            </div>
-
-            {role !== "donor" && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Hospital</label>
-                <select
-                  value={hospitalId || ""}
-                  onChange={(e) => setHospitalId(e.target.value as string || null)}
-                  className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                >
-                  <option value="">Select hospital (optional)</option>
-                </select>
-              </div>
-            )}
-
-            <div>
-              <Button
-                type="submit"
-                className="w-full py-3 px-4 bg-crimson-600 text-white font-medium rounded-md hover:bg-crimson-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 focus-visible:ring-offset-2"
-                disabled={!(bloodGroup && district && upazila && units)}
-              >
-                {success ? "Created" : "Create Request"}
-              </Button>
-            </div>
-          </form>
+    <ProtectedRoute allowedRoles={["donor"]}>
+      <DashboardLayout title="Create Donation Request">
+        <div className="mb-6">
+          <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-[#172B43]">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to overview
+          </Link>
+          <h2 className="mt-4 text-2xl font-bold tracking-tight text-[#172B43]">Create donation request</h2>
+          <p className="mt-1 text-sm text-slate-500">Share the details so the right donor can respond.</p>
         </div>
-      </div>
-    </section>
+
+        <form onSubmit={submitRequest} className="max-w-4xl overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(23,43,67,0.04)]">
+          <div className="border-b border-slate-100 px-5 py-5 sm:px-7">
+            <h3 className="font-bold text-[#172B43]">Request details</h3>
+            <p className="mt-1 text-sm text-slate-500">Fields marked by your browser as required must be completed.</p>
+          </div>
+
+          <div className="grid gap-x-6 gap-y-7 p-5 sm:p-7">
+            <section aria-labelledby="requester-heading">
+              <div className="mb-4 flex items-center gap-2">
+                <ShieldCheck className="size-4 text-slate-400" aria-hidden="true" />
+                <h4 id="requester-heading" className="text-sm font-semibold text-[#172B43]">Requester information</h4>
+                <span className="text-xs text-slate-400">Read-only</span>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <label className="text-sm font-medium text-[#172B43]">
+                  Requester name
+                  <input readOnly value={user?.name || ""} className={readOnlyFieldClass} placeholder="Name from your account" />
+                </label>
+                <label className="text-sm font-medium text-[#172B43]">
+                  Requester email
+                  <input readOnly type="email" value={user?.email || ""} className={readOnlyFieldClass} />
+                </label>
+              </div>
+            </section>
+
+            <section aria-labelledby="recipient-heading">
+              <div className="mb-4">
+                <h4 id="recipient-heading" className="text-sm font-semibold text-[#172B43]">Recipient and donation details</h4>
+                <p className="mt-1 text-xs text-slate-500">This information is shared with authorized users handling the request.</p>
+              </div>
+              <DonationRequestFormFields values={values} onChange={updateValue} />
+            </section>
+          </div>
+
+          {error && (
+            <div className="mx-5 mb-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 sm:mx-7" role="alert">
+              <CircleAlert className="mt-0.5 size-5 shrink-0 text-red-600" aria-hidden="true" />
+              <div><p className="text-sm font-semibold text-red-800">Request could not be created</p><p className="mt-0.5 text-sm text-red-700">{error}</p></div>
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+            <p className="text-xs leading-5 text-slate-500">Your request is created as Pending. The status is managed separately from this form.</p>
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <Link href="/dashboard" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link>
+              <button type="submit" disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#E54855] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#ce3947] disabled:cursor-not-allowed disabled:opacity-60">
+                {saving && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+                {saving ? "Creating request..." : "Create donation request"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </DashboardLayout>
+    </ProtectedRoute>
   );
 }
