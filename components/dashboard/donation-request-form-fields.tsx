@@ -19,6 +19,7 @@ function SearchableDropdown({
   options,
   placeholder,
   disabled = false,
+  emptyMessage = "No matching options",
   onSelect,
   onSearch,
 }: {
@@ -27,6 +28,7 @@ function SearchableDropdown({
   options: SearchOption[];
   placeholder: string;
   disabled?: boolean;
+  emptyMessage?: string;
   onSelect: (value: string) => void;
   onSearch?: (value: string) => void;
 }) {
@@ -98,7 +100,7 @@ function SearchableDropdown({
             </li>
           ))}
           {filteredOptions.length === 0 && (
-            <li className="px-3 py-2 text-sm text-slate-500">No matching options</li>
+            <li className="px-3 py-2 text-sm text-slate-500">{emptyMessage}</li>
           )}
         </ul>
       )}
@@ -256,6 +258,7 @@ export function DonationRequestFormFields({
           options={hospitals}
           disabled={!upazila}
           placeholder={upazila ? "Search hospital" : "Select upazila first"}
+          emptyMessage="No verified hospital here yet. Imported hospitals appear after admin approval."
           onSelect={(value) => onChange("hospitalName", value)}
           onSearch={setHospitalSearch}
         />
