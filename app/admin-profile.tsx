@@ -5,6 +5,7 @@ import { Check, LoaderCircle, Pencil, ShieldCheck } from "lucide-react";
 import { toast } from "react-toastify";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { AvatarUploadField } from "@/components/profile/avatar-upload-field";
 import { SearchableDropdown } from "@/components/ui/searchable-dropdown";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError, api } from "@/lib/api";
@@ -36,6 +37,7 @@ export function AdminProfilePage() {
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
@@ -72,6 +74,7 @@ export function AdminProfilePage() {
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (avatarUploading) return;
     setSaving(true);
     setError(null);
     try {
@@ -118,7 +121,15 @@ export function AdminProfilePage() {
                 <div className="grid gap-x-6 gap-y-5 p-5 sm:grid-cols-2 sm:p-7">
                   <label className="text-sm font-medium text-[#172B43]">Full name<input disabled={!editing} required maxLength={150} value={name} onChange={(event) => setName(event.target.value)} className={inputClass} /></label>
                   <label className="text-sm font-medium text-[#172B43]">Email address<input readOnly type="email" value={profile.email} className={`${inputClass} bg-slate-50`} /><span className="mt-1 block text-xs font-normal text-slate-400">Your email is read-only.</span></label>
-                  <label className="text-sm font-medium text-[#172B43] sm:col-span-2">Avatar image URL<input disabled={!editing} type="url" maxLength={2048} value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} className={inputClass} placeholder="https://example.com/avatar.jpg" /></label>
+                  <div className="sm:col-span-2">
+                    <AvatarUploadField
+                      id="admin-profile-avatar"
+                      value={avatarUrl}
+                      onChange={setAvatarUrl}
+                      onUploadingChange={setAvatarUploading}
+                      disabled={!editing}
+                    />
+                  </div>
                   <label className="text-sm font-medium text-[#172B43]">Blood group<select disabled={!editing} value={bloodGroup} onChange={(event) => setBloodGroup(event.target.value)} className={inputClass}><option value="">Select blood group</option>{bloodGroups.map((group) => <option key={group}>{group}</option>)}</select></label>
                   <SearchableDropdown
                     label="District"
@@ -145,7 +156,7 @@ export function AdminProfilePage() {
                 {error && <p className="mx-5 mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:mx-7" role="alert">{error}</p>}
                 {editing && <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/50 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
                   <button type="button" disabled={saving} onClick={() => { setName(profile.name ?? ""); setAvatarUrl(profile.avatarUrl ?? ""); setBloodGroup(profile.profile?.bloodGroup ?? ""); setDistrict(profile.profile?.district ?? ""); setUpazila(profile.profile?.upazila ?? ""); setEditing(false); setError(null); }} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
-                  <button type="submit" disabled={saving} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#E54855] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#ce3947] disabled:opacity-60">{saving ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}{saving ? "Saving..." : "Save changes"}</button>
+                  <button type="submit" disabled={saving || avatarUploading} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#E54855] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#ce3947] disabled:opacity-60">{saving ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}{avatarUploading ? "Uploading image..." : saving ? "Saving..." : "Save changes"}</button>
                 </div>}
               </form>
             )}

@@ -43,6 +43,8 @@ interface DuplicateGroup {
 
 function HospitalAdmin() {
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
+  const [search, setSearch] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [duplicates, setDuplicates] = useState<DuplicateGroup[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [pendingAction, setPendingAction] = useState<{
@@ -109,13 +111,37 @@ function HospitalAdmin() {
     }
   };
 
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredHospitals = hospitals.filter((hospital) => {
+    if (!normalizedSearch) return true;
+    return [hospital.name, hospital.nameBn, hospital.address, hospital.submittedBy]
+      .filter(Boolean)
+    .some((value) => value?.toLowerCase().includes(normalizedSearch));
+  });
+  const visibleHospitals = showAll ? filteredHospitals : filteredHospitals.slice(0, 6);
+
   return (
     <section className="mx-auto max-w-6xl">
       <h1 className="text-3xl font-bold text-slate-950">Hospital Administration</h1>
       <section className="mt-8">
-        <h2 className="text-xl font-bold">Pending Hospitals</h2>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <h2 className="text-xl font-bold">Pending Hospitals</h2>
+          <label className="w-full sm:max-w-md">
+            <span className="sr-only">Search hospitals</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setShowAll(false);
+              }}
+              placeholder="Search hospital name or address"
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none placeholder:text-slate-400 focus:border-[#E54855] focus:ring-4 focus:ring-[#E54855]/10"
+            />
+          </label>
+        </div>
         <div className="mt-4 grid gap-4">
-          {hospitals.map((hospital) => (
+          {visibleHospitals.map((hospital) => (
             <article key={hospital.id} className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div><h3 className="font-bold">{hospital.name}</h3>{hospital.nameBn && <p className="text-sm text-slate-600">{hospital.nameBn}</p>}<p className="mt-1 text-sm text-slate-600">{hospital.address}</p>{hospital.submittedBy && <p className="mt-2 text-xs text-slate-500">Submitted by: {hospital.submittedBy}</p>}</div>
@@ -123,8 +149,19 @@ function HospitalAdmin() {
               </div>
             </article>
           ))}
-          {hospitals.length === 0 && <p className="text-slate-500">No pending hospitals.</p>}
+          {visibleHospitals.length === 0 && <p className="text-slate-500">{normalizedSearch ? "No matching pending hospitals." : "No pending hospitals."}</p>}
         </div>
+        {filteredHospitals.length > 6 && (
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowAll((value) => !value)}
+              className="rounded-xl border border-[#E54855] px-5 py-2.5 text-sm font-bold text-[#C43643] transition hover:bg-[#E54855] hover:text-white"
+            >
+              {showAll ? "Show fewer hospitals" : "View all hospitals"}
+            </button>
+          </div>
+        )}
       </section>
       <section className="mt-10 grid gap-6 md:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Detected Duplicates</h2><p className="mt-3 text-3xl font-bold">{duplicates.length}</p>{duplicates.slice(0, 5).map((item, index) => <p key={index} className="mt-2 text-sm text-slate-600">{item.count} hospitals · {item._id?.nameNormalized}</p>)}</div>

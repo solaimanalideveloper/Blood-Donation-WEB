@@ -10,6 +10,7 @@ import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { AvatarUploadField } from "@/components/profile/avatar-upload-field";
 import { toast } from "react-toastify";
 import { ArrowLeft, Droplet, Eye, EyeOff, HeartPulse, LockKeyhole, Mail, UserRound } from "lucide-react";
 
@@ -33,6 +34,8 @@ export function RegistrationPage() {
   const { refresh, isLoading: isAuthLoading, isAuthenticated } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const {
     register,
     handleSubmit,
@@ -54,6 +57,7 @@ export function RegistrationPage() {
   }, [isAuthenticated, isAuthLoading, router]);
 
   const onSubmit = async (values: FormValues) => {
+    if (avatarUploading) return;
     const parsed = schema.safeParse(values);
     if (!parsed.success) {
       parsed.error.issues.forEach((issue) => {
@@ -77,6 +81,7 @@ export function RegistrationPage() {
         email: parsed.data.email,
         password: parsed.data.password,
         role: parsed.data.role,
+        ...(avatarUrl ? { avatarUrl } : {}),
       });
       const user = await refresh();
       if (!user) {
@@ -133,6 +138,15 @@ export function RegistrationPage() {
               </div>
               {errors.name && <p id="name-error" className="mt-1 text-sm text-crimson-700">{errors.name.message}</p>}
             </div>
+            </div>
+
+            <div className="sm:col-span-2">
+              <AvatarUploadField
+                id="registration-avatar"
+                value={avatarUrl}
+                onChange={setAvatarUrl}
+                onUploadingChange={setAvatarUploading}
+              />
             </div>
 
             <div>
@@ -218,10 +232,10 @@ export function RegistrationPage() {
 
             <Button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || avatarUploading}
             className="h-12 w-full rounded-xl bg-crimson-700 text-base font-bold text-white shadow-lg shadow-crimson-700/15 hover:bg-crimson-800 sm:col-span-2"
             >
-              {isSubmitting ? "Creating account..." : "Create account"}
+              {avatarUploading ? "Uploading image..." : isSubmitting ? "Creating account..." : "Create account"}
             </Button>
           </form>
 
