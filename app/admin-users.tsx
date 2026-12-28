@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  Ban,
   ChevronLeft,
   ChevronRight,
-  MoreHorizontal,
   Search,
   ShieldCheck,
-  UserRound,
+  UserCheck,
   UsersRound,
 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -19,6 +19,8 @@ import { ApiError, api } from "@/lib/api";
 
 type AccountStatus = "active" | "blocked";
 type Role = "donor" | "recipient" | "hospital" | "volunteer" | "admin";
+type RoleFilter = "all" | Role;
+type StatusFilter = "all" | AccountStatus;
 
 interface ManagedUser {
   id: string;
@@ -30,72 +32,137 @@ interface ManagedUser {
   createdAt: string;
 }
 
+interface UserCounts {
+  total: number;
+  active: number;
+  blocked: number;
+  admins: number;
+}
+
+interface UserUpdate {
+  status?: AccountStatus;
+  role?: Role;
+}
+
+interface PendingAction {
+  target: ManagedUser;
+  updates: UserUpdate;
+  description: string;
+}
+
+const roles: Role[] = ["donor", "recipient", "hospital", "volunteer", "admin"];
+const pageSize = 10;
+
 const roleTone: Record<Role, string> = {
-  donor: "bg-rose-50 text-[#C43643]",
-  recipient: "bg-violet-50 text-violet-700",
-  hospital: "bg-cyan-50 text-cyan-700",
-  volunteer: "bg-amber-50 text-amber-800",
-  admin: "bg-indigo-50 text-indigo-700",
+  donor: "bg-blue-50 text-blue-700 ring-blue-600/10",
+  recipient: "bg-violet-50 text-violet-700 ring-violet-600/10",
+  hospital: "bg-purple-50 text-purple-700 ring-purple-600/10",
+  volunteer: "bg-emerald-50 text-emerald-700 ring-emerald-600/10",
+  admin: "bg-rose-50 text-rose-700 ring-rose-600/10",
 };
+
+function getTotal(response: { meta?: { total: number } }) {
+  if (!response.meta) {
+    throw new Error("The API did not return user totals.");
+  }
+  return response.meta.total;
+}
+
+function errorMessage(error: unknown, fallback: string) {
+  return error instanceof ApiError || error instanceof Error ? error.message : fallback;
+}
 
 export function AdminUsersPage() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [counts, setCounts] = useState<UserCounts | null>(null);
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<"all" | AccountStatus>("all");
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [roleInput, setRoleInput] = useState<RoleFilter>("all");
+  const [role, setRole] = useState<RoleFilter>("all");
+  const [statusInput, setStatusInput] = useState<StatusFilter>("all");
+  const [status, setStatus] = useState<StatusFilter>("all");
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [pendingAction, setPendingAction] = useState<{
-    target: ManagedUser;
-    updates: { status?: AccountStatus; role?: Role };
-    description: string;
-  } | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [updating, setUpdating] = useState(false);
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      setQuery(search.trim());
-      setPage(1);
-    }, 250);
-    return () => window.clearTimeout(timeout);
-  }, [search]);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<ManagedUser[]>("/users", {
-        page,
-        limit: 10,
-        ...(status === "all" ? {} : { status }),
-        ...(query ? { search: query } : {}),
+      const [listResponse, totalResponse, activeResponse, blockedResponse, adminResponse] =
+        await Promise.all([
+          api.get<ManagedUser[]>("/users", {
+            page,
+            limit: pageSize,
+            ...(status === "all" ? {} : { status }),
+            ...(role === "all" ? {} : { role }),
+            ...(search ? { search } : {}),
+          }),
+          api.get<ManagedUser[]>("/users", { page: 1, limit: 1 }),
+          api.get<ManagedUser[]>("/users", { page: 1, limit: 1, status: "active" }),
+          api.get<ManagedUser[]>("/users", { page: 1, limit: 1, status: "blocked" }),
+          api.get<ManagedUser[]>("/users", { page: 1, limit: 1, role: "admin" }),
+        ]);
+
+      if (!Array.isArray(listResponse.data)) {
+        throw new Error("The API returned an invalid user list.");
+      }
+
+      setUsers(listResponse.data);
+      setTotal(getTotal(listResponse));
+      setTotalPages(Math.max(1, listResponse.meta?.totalPages ?? 1));
+      setCounts({
+        total: getTotal(totalResponse),
+        active: getTotal(activeResponse),
+        blocked: getTotal(blockedResponse),
+        admins: getTotal(adminResponse),
       });
-      setUsers(response.data ?? []);
-      setTotal(response.meta?.total ?? 0);
-      setTotalPages(Math.max(1, response.meta?.totalPages ?? 1));
     } catch (loadError) {
-      setError(loadError instanceof ApiError || loadError instanceof Error
-        ? loadError.message
-        : "Unable to load users.");
+      setUsers([]);
+      setTotal(0);
+      setCounts(null);
+      setError(errorMessage(loadError, "Unable to load users."));
     } finally {
       setLoading(false);
     }
-  }, [page, query, status]);
+  }, [page, role, search, status]);
 
-  useEffect(() => { void loadUsers(); }, [loadUsers]);
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
 
-  const updateUser = async (
-    target: ManagedUser,
-    updates: { status?: AccountStatus; role?: Role },
-  ) => {
+  const applyFilters = () => {
+    setSearch(searchInput.trim());
+    setRole(roleInput);
+    setStatus(statusInput);
+    setPage(1);
+  };
+
+  const resetFilters = () => {
+    setSearchInput("");
+    setSearch("");
+    setRoleInput("all");
+    setRole("all");
+    setStatusInput("all");
+    setStatus("all");
+    setPage(1);
+  };
+
+  const updateUser = async (target: ManagedUser, updates: UserUpdate) => {
+    if (target.id === currentUser?.id && updates.status === "blocked") {
+      toast.error("You cannot block your own account.");
+      return;
+    }
     if (target.id === currentUser?.id && updates.role) {
       toast.error("You cannot change your own role.");
       return;
     }
+
     setUpdating(true);
     try {
       await api.patch(`/users/${target.id}`, updates);
@@ -103,104 +170,230 @@ export function AdminUsersPage() {
       setPendingAction(null);
       await loadUsers();
     } catch (actionError) {
-      toast.error(actionError instanceof ApiError || actionError instanceof Error
-        ? actionError.message
-        : "Unable to update this user.");
+      toast.error(errorMessage(actionError, "Unable to update this user."));
     } finally {
       setUpdating(false);
     }
   };
 
-  const confirmUserUpdate = () => {
-    if (!pendingAction) return;
-    void updateUser(pendingAction.target, pendingAction.updates);
-  };
+  const confirmLabel = pendingAction?.updates.role
+    ? `Change to ${pendingAction.updates.role}`
+    : pendingAction?.updates.status === "blocked"
+      ? "Block User"
+      : "Unblock User";
 
-  const confirmLabel = pendingAction?.updates.role === "volunteer"
-    ? "Make Volunteer"
-    : pendingAction?.updates.role === "donor"
-      ? "Make User"
-      : pendingAction?.updates.role === "admin"
-        ? "Make Admin"
-        : pendingAction?.updates.status === "blocked"
-          ? "Block User"
-          : "Unblock User";
+  const firstUser = total > 0 ? (page - 1) * pageSize + 1 : 0;
+  const lastUser = Math.min(page * pageSize, total);
 
   return (
     <ProtectedRoute allowedRoles={["admin"]}>
-      <DashboardLayout title="All Users">
-        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-sm text-slate-500">Review accounts and manage access across LifeDrop.</p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#172B43]">User management</h2>
-          </div>
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-500 shadow-sm">
-            <UsersRound className="size-4 text-[#E54855]" />
-            <span><strong className="text-[#172B43]">{total.toLocaleString()}</strong> accounts</span>
-          </div>
+      <DashboardLayout title="User Management">
+        <div className="mb-6 flex flex-col gap-1">
+          <h2 className="text-2xl font-bold tracking-tight text-[#172B43]">User Management</h2>
+          <p className="text-sm text-slate-500">Manage all users, roles and account status.</p>
         </div>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(23,43,67,0.035)]">
-          <div className="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <label className="relative block w-full sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or email" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3 text-sm text-[#172B43] outline-none transition placeholder:text-slate-400 focus:border-[#E54855] focus:bg-white focus:ring-4 focus:ring-[#E54855]/10" />
-            </label>
-            <div className="flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Filter users by status">
-              {(["all", "active", "blocked"] as const).map((filter) => (
-                <button key={filter} type="button" onClick={() => { setStatus(filter); setPage(1); }} aria-pressed={status === filter} className={`min-h-9 rounded-lg px-3.5 text-xs font-semibold capitalize ${status === filter ? "bg-white text-[#172B43] shadow-sm" : "text-slate-500 hover:text-[#172B43]"}`}>{filter}</button>
-              ))}
-            </div>
-          </div>
+        <section aria-label="User statistics" className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { label: "Total Users", value: counts?.total, Icon: UsersRound, tone: "bg-blue-50 text-blue-600" },
+            { label: "Active Users", value: counts?.active, Icon: UserCheck, tone: "bg-emerald-50 text-emerald-600" },
+            { label: "Blocked Users", value: counts?.blocked, Icon: Ban, tone: "bg-rose-50 text-rose-600" },
+            { label: "Total Admins", value: counts?.admins, Icon: ShieldCheck, tone: "bg-violet-50 text-violet-600" },
+          ].map(({ label, value, Icon, tone }) => (
+            <article key={label} className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(23,43,67,0.035)]">
+              <span className={`flex size-12 shrink-0 items-center justify-center rounded-full ${tone}`}>
+                <Icon className="size-6" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-2xl font-bold tracking-tight text-[#172B43]">
+                  {loading
+                    ? <span className="inline-block h-7 w-14 animate-pulse rounded bg-slate-100" />
+                    : value === undefined ? "—" : value.toLocaleString()}
+                </p>
+                <p className="mt-0.5 text-sm text-slate-500">{label}</p>
+              </div>
+            </article>
+          ))}
+        </section>
 
-          {error && <div className="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}<button type="button" onClick={() => void loadUsers()} className="ml-3 font-semibold underline">Retry</button></div>}
+        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(23,43,67,0.035)]">
+          <form
+            className="grid gap-3 border-b border-slate-100 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_180px_170px_auto_auto]"
+            onSubmit={(event) => {
+              event.preventDefault();
+              applyFilters();
+            }}
+          >
+            <label className="relative block">
+              <span className="sr-only">Search by name or email</span>
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Search by name or email..."
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-[#172B43] outline-none transition placeholder:text-slate-400 focus:border-[#E54855] focus:ring-4 focus:ring-[#E54855]/10"
+              />
+            </label>
+            <label>
+              <span className="sr-only">Filter by role</span>
+              <select
+                value={roleInput}
+                onChange={(event) => setRoleInput(event.target.value as RoleFilter)}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855] focus:ring-4 focus:ring-[#E54855]/10"
+              >
+                <option value="all">All Roles</option>
+                {roles.map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Filter by account status</span>
+              <select
+                value={statusInput}
+                onChange={(event) => setStatusInput(event.target.value as StatusFilter)}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855] focus:ring-4 focus:ring-[#E54855]/10"
+              >
+                <option value="all">All Status</option>
+                <option value="active">Active</option>
+                <option value="blocked">Blocked</option>
+              </select>
+            </label>
+            <button type="submit" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#C43643] px-5 text-sm font-semibold text-white transition hover:bg-[#a92b37] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43643]">
+              <Search className="size-4" aria-hidden="true" />Search
+            </button>
+            <button type="button" onClick={resetFilters} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C43643]">
+              Reset
+            </button>
+          </form>
+
+          {error && (
+            <div className="m-4 flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between" role="alert">
+              <span>{error}</span>
+              <button type="button" onClick={() => void loadUsers()} className="shrink-0 font-semibold underline">Retry</button>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left">
-              <thead className="bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-400">
-                <tr><th className="px-5 py-3.5 font-semibold">User</th><th className="px-4 py-3.5 font-semibold">Role</th><th className="px-4 py-3.5 font-semibold">Status</th><th className="px-4 py-3.5 font-semibold">Joined</th><th className="px-5 py-3.5 text-right font-semibold">Actions</th></tr>
+            <table className="w-full min-w-[900px] text-left">
+              <thead className="bg-slate-50/80 text-xs text-[#172B43]">
+                <tr>
+                  <th scope="col" className="w-14 px-5 py-4 font-semibold">#</th>
+                  <th scope="col" className="px-4 py-4 font-semibold">User</th>
+                  <th scope="col" className="px-4 py-4 font-semibold">Email</th>
+                  <th scope="col" className="px-4 py-4 font-semibold">Role</th>
+                  <th scope="col" className="px-4 py-4 font-semibold">Status</th>
+                  <th scope="col" className="px-4 py-4 font-semibold">Joined At</th>
+                  <th scope="col" className="px-5 py-4 text-right font-semibold">Actions</th>
+                </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? Array.from({ length: 5 }, (_, index) => (
-                  <tr key={index}><td colSpan={5} className="px-5 py-3"><div className="h-12 animate-pulse rounded-lg bg-slate-50" /></td></tr>
-                )) : users.map((member) => (
-                  <tr key={member.id} className="transition hover:bg-slate-50/60">
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#172B43] text-xs font-bold text-white" style={member.avatarUrl ? { backgroundImage: `url("${member.avatarUrl}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>{member.avatarUrl ? "" : (member.name?.[0] || member.email[0]).toUpperCase()}</span>
-                        <span className="min-w-0"><span className="block truncate text-sm font-semibold text-[#172B43]">{member.name || "LifeDrop member"}{member.id === currentUser?.id && <span className="ml-2 text-[10px] font-medium text-slate-400">(you)</span>}</span><span className="block truncate text-xs text-slate-500">{member.email}</span></span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5"><span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${roleTone[member.role]}`}>{member.role}</span></td>
-                    <td className="px-4 py-3.5"><span className={`inline-flex items-center gap-1.5 text-xs font-medium ${member.status === "active" ? "text-emerald-700" : "text-slate-500"}`}><span className={`size-1.5 rounded-full ${member.status === "active" ? "bg-emerald-500" : "bg-slate-400"}`} />{member.status}</span></td>
-                    <td className="px-4 py-3.5 text-xs text-slate-500">{new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(member.createdAt))}</td>
-                    <td className="px-5 py-3.5 text-right">
-                      <details className="relative inline-block text-left">
-                        <summary className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-[#172B43]" aria-label={`Actions for ${member.name || member.email}`}><MoreHorizontal className="size-5" /></summary>
-                        <div className="absolute right-0 z-20 mt-1 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
-                          <button type="button" onClick={() => setPendingAction({ target: member, updates: { role: "volunteer" }, description: "Change this account to the Volunteer role" })} disabled={member.role === "volunteer" || member.id === currentUser?.id} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><UserRound className="size-4" />Make Volunteer</button>
-                          {member.role === "volunteer" && <button type="button" onClick={() => setPendingAction({ target: member, updates: { role: "donor" }, description: "Return this Volunteer to the standard Donor role" })} className="w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50">Make User</button>}
-                          <button type="button" onClick={() => setPendingAction({ target: member, updates: { role: "admin" }, description: "Grant administrator access to this account" })} disabled={member.role === "admin" || member.id === currentUser?.id} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><ShieldCheck className="size-4" />Make Admin</button>
-                          <div className="my-1 border-t border-slate-100" />
-                          <button type="button" onClick={() => setPendingAction({ target: member, updates: { status: member.status === "active" ? "blocked" : "active" }, description: member.status === "active" ? "Block access for this account" : "Restore access for this account" })} disabled={member.id === currentUser?.id} className="w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">{member.status === "active" ? "Block user" : "Unblock user"}</button>
+                  <tr key={index}>
+                    <td colSpan={7} className="px-5 py-3"><div className="h-12 animate-pulse rounded-lg bg-slate-50" /></td>
+                  </tr>
+                )) : users.map((member, index) => {
+                  const isCurrentUser = member.id === currentUser?.id;
+                  const displayName = member.name?.trim() || "LifeDrop member";
+                  const avatarInitial = displayName[0]?.toUpperCase() || member.email[0]?.toUpperCase() || "?";
+                  return (
+                    <tr key={member.id} className="transition hover:bg-slate-50/60">
+                      <td className="px-5 py-3.5 text-sm text-slate-500">{(page - 1) * pageSize + index + 1}</td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex min-w-48 items-center gap-3">
+                          <span
+                            className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#172B43] text-xs font-bold text-white"
+                            style={member.avatarUrl ? { backgroundImage: `url("${member.avatarUrl}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+                            aria-hidden="true"
+                          >{member.avatarUrl ? "" : avatarInitial}</span>
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-semibold text-[#172B43]">{displayName}{isCurrentUser && <span className="ml-1.5 text-xs font-normal text-slate-400">(you)</span>}</span>
+                          </span>
                         </div>
-                      </details>
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-slate-600">{member.email}</td>
+                      <td className="px-4 py-3.5">
+                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${roleTone[member.role]}`}>{member.role}</span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${member.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+                          <span className={`size-1.5 rounded-full ${member.status === "active" ? "bg-emerald-500" : "bg-red-500"}`} />
+                          {member.status}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-sm text-slate-600">
+                        {new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(member.createdAt))}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <details className="relative inline-block text-left">
+                          <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+                            Manage
+                          </summary>
+                          <div className="absolute right-0 z-20 mt-1 max-h-72 w-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                            <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Change role</p>
+                            {roles.filter((item) => item !== member.role).map((nextRole) => (
+                              <button
+                                key={nextRole}
+                                type="button"
+                                disabled={isCurrentUser}
+                                onClick={() => setPendingAction({
+                                  target: member,
+                                  updates: { role: nextRole },
+                                  description: `Change this account's role to ${nextRole}`,
+                                })}
+                                className="block w-full rounded-lg px-3 py-2 text-left text-xs font-medium capitalize text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              >{nextRole}</button>
+                            ))}
+                            <div className="my-1 border-t border-slate-100" />
+                            <button
+                              type="button"
+                              disabled={isCurrentUser}
+                              onClick={() => setPendingAction({
+                                target: member,
+                                updates: { status: member.status === "active" ? "blocked" : "active" },
+                                description: member.status === "active" ? "Block access for this account" : "Restore access for this account",
+                              })}
+                              className={`w-full rounded-lg px-3 py-2 text-left text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${member.status === "active" ? "text-amber-700 hover:bg-amber-50" : "text-emerald-700 hover:bg-emerald-50"}`}
+                            >{member.status === "active" ? "Block user" : "Unblock user"}</button>
+                          </div>
+                        </details>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!loading && !error && !users.length && (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-16 text-center">
+                      <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Search className="size-5" aria-hidden="true" /></span>
+                      <p className="mt-3 text-sm font-semibold text-[#172B43]">No users found</p>
+                      <p className="mt-1 text-xs text-slate-500">Try changing your search or filters.</p>
                     </td>
                   </tr>
-                ))}
-                {!loading && !users.length && <tr><td colSpan={5} className="px-5 py-16 text-center"><span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Search className="size-5" /></span><p className="mt-3 text-sm font-semibold text-[#172B43]">No users found</p><p className="mt-1 text-xs text-slate-500">Try a different search or status filter.</p></td></tr>}
+                )}
               </tbody>
             </table>
           </div>
 
           <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-slate-500">Showing {total ? (page - 1) * 10 + 1 : 0}–{Math.min(page * 10, total)} of {total} users</p>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || loading} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft className="size-4" />Previous</button>
-              <span className="px-2 text-xs font-medium text-slate-500">Page {page} of {totalPages}</span>
-              <button type="button" onClick={() => setPage((value) => Math.min(totalPages, value + 1))} disabled={page >= totalPages || loading} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">Next<ChevronRight className="size-4" /></button>
+            <p className="text-xs text-slate-500">Showing {firstUser}–{lastUser} of {total} users</p>
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              <button
+                type="button"
+                aria-label="Previous page"
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
+                disabled={page <= 1 || loading}
+                className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+              ><ChevronLeft className="size-4" /></button>
+              <span className="min-w-20 text-center text-xs font-medium text-slate-600">Page {page} of {totalPages}</span>
+              <button
+                type="button"
+                aria-label="Next page"
+                onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+                disabled={page >= totalPages || loading}
+                className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+              ><ChevronRight className="size-4" /></button>
             </div>
           </div>
         </section>
+
         <ConfirmDialog
           open={pendingAction !== null}
           onOpenChange={(open) => { if (!open && !updating) setPendingAction(null); }}
@@ -209,7 +402,9 @@ export function AdminUsersPage() {
           confirmLabel={confirmLabel}
           destructive={pendingAction?.updates.status === "blocked"}
           pending={updating}
-          onConfirm={confirmUserUpdate}
+          onConfirm={() => {
+            if (pendingAction) void updateUser(pendingAction.target, pendingAction.updates);
+          }}
         />
       </DashboardLayout>
     </ProtectedRoute>

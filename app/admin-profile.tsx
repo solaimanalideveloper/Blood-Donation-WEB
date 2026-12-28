@@ -5,8 +5,10 @@ import { Check, LoaderCircle, Pencil, ShieldCheck } from "lucide-react";
 import { toast } from "react-toastify";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { SearchableDropdown } from "@/components/ui/searchable-dropdown";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError, api } from "@/lib/api";
+import { bangladeshDistricts, bangladeshUpazilas } from "@/lib/bangladesh-location";
 
 interface AdminProfile {
   id: string;
@@ -36,6 +38,11 @@ export function AdminProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+
+  const selectedDistrict = bangladeshDistricts.find((item) => item.name === district);
+  const upazilas = selectedDistrict
+    ? bangladeshUpazilas.filter((item) => item.district_id === selectedDistrict.id)
+    : [];
 
   useEffect(() => {
     let active = true;
@@ -113,8 +120,27 @@ export function AdminProfilePage() {
                   <label className="text-sm font-medium text-[#172B43]">Email address<input readOnly type="email" value={profile.email} className={`${inputClass} bg-slate-50`} /><span className="mt-1 block text-xs font-normal text-slate-400">Your email is read-only.</span></label>
                   <label className="text-sm font-medium text-[#172B43] sm:col-span-2">Avatar image URL<input disabled={!editing} type="url" maxLength={2048} value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} className={inputClass} placeholder="https://example.com/avatar.jpg" /></label>
                   <label className="text-sm font-medium text-[#172B43]">Blood group<select disabled={!editing} value={bloodGroup} onChange={(event) => setBloodGroup(event.target.value)} className={inputClass}><option value="">Select blood group</option>{bloodGroups.map((group) => <option key={group}>{group}</option>)}</select></label>
-                  <label className="text-sm font-medium text-[#172B43]">District<input disabled={!editing} maxLength={100} value={district} onChange={(event) => setDistrict(event.target.value)} className={inputClass} placeholder="Your district" /></label>
-                  <label className="text-sm font-medium text-[#172B43]">Upazila<input disabled={!editing} maxLength={100} value={upazila} onChange={(event) => setUpazila(event.target.value)} className={inputClass} placeholder="Your upazila" /></label>
+                  <SearchableDropdown
+                    label="District"
+                    value={district}
+                    options={bangladeshDistricts}
+                    placeholder="Search district"
+                    disabled={!editing}
+                    required={false}
+                    onSelect={(value) => {
+                      setDistrict(value);
+                      setUpazila("");
+                    }}
+                  />
+                  <SearchableDropdown
+                    label="Upazila"
+                    value={upazila}
+                    options={upazilas}
+                    placeholder={selectedDistrict ? "Search upazila" : "Select district first"}
+                    disabled={!editing || !selectedDistrict}
+                    required={false}
+                    onSelect={setUpazila}
+                  />
                 </div>
                 {error && <p className="mx-5 mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:mx-7" role="alert">{error}</p>}
                 {editing && <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/50 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">

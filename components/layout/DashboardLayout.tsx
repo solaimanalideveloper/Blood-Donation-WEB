@@ -43,7 +43,7 @@ const volunteerNavigation = [
 
 const adminNavigation = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/dashboard/all-users", label: "All Users", icon: UserRound },
+  { href: "/dashboard/admin/users", label: "All Users", icon: UserRound },
   { href: "/dashboard/all-blood-donation-request", label: "All Donation Requests", icon: FileHeart },
   { href: "/dashboard/admin/hospitals", label: "Hospital Management", icon: HeartPulse },
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
