@@ -7,7 +7,6 @@ import { z } from "zod";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { AvatarUploadField } from "@/components/profile/avatar-upload-field";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "react-toastify";
@@ -33,8 +32,6 @@ export function LoginPage({
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState("");
-  const [avatarUploading, setAvatarUploading] = useState(false);
 
   useEffect(() => {
     if (!isAuthLoading && isAuthenticated) router.replace("/dashboard");
@@ -42,7 +39,6 @@ export function LoginPage({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (avatarUploading) return;
     setLoginError(null);
     const formData = new FormData(event.currentTarget);
     const parsed = signInSchema.safeParse({
@@ -56,18 +52,8 @@ export function LoginPage({
     }
 
     setIsSubmitting(true);
-    let avatarUpdateWarning: string | null = null;
     try {
       await api.post("/auth/sign-in", parsed.data);
-      if (avatarUrl) {
-        try {
-          await api.patch("/users/me", { avatarUrl });
-        } catch (avatarError) {
-          avatarUpdateWarning = avatarError instanceof Error
-            ? avatarError.message
-            : "The image could not be saved.";
-        }
-      }
       const user = await refresh();
       if (!user) {
         throw new Error("Signed in, but your session could not be verified. Please try again.");
@@ -78,9 +64,6 @@ export function LoginPage({
           ? callbackUrl
           : "/dashboard";
       toast.success("You're signed in.");
-      if (avatarUpdateWarning) {
-        toast.warning(`Signed in, but the profile image was not saved: ${avatarUpdateWarning}`);
-      }
       router.replace(destination);
       onSuccess?.();
     } catch (error) {
@@ -155,13 +138,6 @@ export function LoginPage({
               </span>
             </div>
 
-            <AvatarUploadField
-              id="login-avatar"
-              value={avatarUrl}
-              onChange={setAvatarUrl}
-              onUploadingChange={setAvatarUploading}
-            />
-
             <div>
               <p className="text-sm font-bold uppercase tracking-[0.18em] text-crimson-700">Welcome back</p>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Sign in to your account</h2>
@@ -226,10 +202,10 @@ export function LoginPage({
 
               <Button
                 type="submit"
-                disabled={isSubmitting || avatarUploading}
+                disabled={isSubmitting}
                 className="h-12 w-full rounded-xl bg-crimson-700 text-base font-bold text-white shadow-lg shadow-crimson-700/15 hover:bg-crimson-800"
               >
-                {avatarUploading ? "Uploading image..." : isSubmitting ? "Signing in..." : "Sign in"}
+                {isSubmitting ? "Signing in..." : "Sign in"}
               </Button>
             </form>
 

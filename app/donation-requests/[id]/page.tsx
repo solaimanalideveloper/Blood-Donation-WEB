@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
+import { getDonationRequestBackHref } from "@/lib/donation-request-navigation";
+import { useAuth } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 
@@ -35,6 +37,8 @@ interface DonationRequest {
 
 function DonationRequestDetails({ id }: { id: string }) {
   const router = useRouter();
+  const { user } = useAuth();
+  const backHref = getDonationRequestBackHref(user?.role);
   const [request, setRequest] = useState<DonationRequest | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +76,7 @@ function DonationRequestDetails({ id }: { id: string }) {
         <section className="mx-auto max-w-4xl rounded-xl border border-red-200 bg-red-50 p-6" role="alert">
           <p className="text-red-800">{error}</p>
           <button onClick={() => void loadRequest()} className="mt-3 font-medium underline">Try again</button>
-          <Link href="/donation-requests" className="ml-4 font-medium text-crimson-700 underline">
+          <Link href={backHref} className="ml-4 font-medium text-crimson-700 underline">
             Back to requests
           </Link>
         </section>
@@ -116,7 +120,7 @@ function DonationRequestDetails({ id }: { id: string }) {
               <p className="mt-1 text-slate-600">{request.donorSnapshot.email}</p>
             </section>
           )}
-          <Link href="/donation-requests" className="mt-8 inline-block font-medium text-crimson-700 underline">
+          <Link href={backHref} className="mt-8 inline-block font-medium text-crimson-700 underline">
             Back to requests
           </Link>
         </section>

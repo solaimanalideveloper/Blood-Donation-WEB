@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -20,6 +20,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError, api } from "@/lib/api";
+import { reconcileRequestPage } from "@/lib/volunteer-request-pagination";
 
 export type DonationStatus = "pending" | "inprogress" | "done" | "canceled";
 export type TrendPeriod = "daily" | "weekly" | "monthly";
@@ -32,6 +33,7 @@ export interface DonationRequest {
   upazila: string;
   units: number;
   status: DonationStatus;
+  canBeMarkedDone: boolean;
   donationDate?: string;
   donationTime?: string;
   createdAt: string;
@@ -470,10 +472,16 @@ export function VolunteerAllRequests() {
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const skipNextFetchRef = useRef<{
+    page: number;
+    status: "all" | DonationStatus;
+    reloadKey: number;
+  } | null>(null);
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
     setError(null);
+    let isCorrectingPage = false;
     try {
       const response = await api.get<DonationRequest[]>("/donation-requests", {
         page,
@@ -485,19 +493,49 @@ export function VolunteerAllRequests() {
       if (!response.data || !response.meta) {
         throw new Error("The donation request list was incomplete.");
       }
-      setRequests(response.data);
       setTotal(response.meta.total);
-      setTotalPages(response.meta.totalPages);
+      const correction = reconcileRequestPage(
+        page,
+        response.meta.total,
+        response.meta.totalPages,
+      );
+      setTotalPages(Math.max(1, response.meta.totalPages));
+      if (correction.page !== page) {
+        setRequests([]);
+        if (!correction.needsRefetch) {
+          skipNextFetchRef.current = {
+            page: correction.page,
+            status,
+            reloadKey,
+          };
+        } else {
+          isCorrectingPage = true;
+        }
+        setPage(correction.page);
+        return;
+      }
+      setRequests(response.data);
     } catch (loadError) {
       setError(getErrorMessage(loadError, "Unable to load donation requests."));
     } finally {
-      setLoading(false);
+      if (!isCorrectingPage) setLoading(false);
     }
-  }, [page, status]);
+  }, [page, reloadKey, status]);
 
   useEffect(() => {
+    const skippedFetch = skipNextFetchRef.current;
+    if (
+      skippedFetch &&
+      skippedFetch.page === page &&
+      skippedFetch.status === status &&
+      skippedFetch.reloadKey === reloadKey
+    ) {
+      skipNextFetchRef.current = null;
+      return;
+    }
+    skipNextFetchRef.current = null;
     void loadRequests();
-  }, [loadRequests, reloadKey]);
+  }, [loadRequests, page, reloadKey, status]);
 
   const updateStatus = async (request: DonationRequest, nextStatus: DonationStatus) => {
     setSavingId(request.id);
@@ -506,7 +544,15 @@ export function VolunteerAllRequests() {
       await api.patch(`/donation-requests/${request.id}/status`, { status: nextStatus });
       await loadRequests();
     } catch (updateError) {
-      setError(getErrorMessage(updateError, "Unable to update this request."));
+      if (updateError instanceof ApiError && updateError.status === 409) {
+        setError(
+          nextStatus === "done"
+            ? "This request is not ready to be marked done. Refresh the list and check its completion requirements before trying again."
+            : "This request's status has changed. Refresh the list before trying again.",
+        );
+      } else {
+        setError(getErrorMessage(updateError, "Unable to update this request."));
+      }
     } finally {
       setSavingId(null);
     }
@@ -565,6 +611,9 @@ export function VolunteerAllRequests() {
             <div className="divide-y divide-slate-100">
               {requests.map((request) => {
                 const transitions = availableTransitions(request.status);
+                const actionableTransitions = transitions.filter(
+                  (nextStatus) => nextStatus !== "done" || request.canBeMarkedDone,
+                );
                 return (
                   <article key={request.id} className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_auto] lg:items-center">
                     <div className="min-w-0">
@@ -591,7 +640,7 @@ export function VolunteerAllRequests() {
                         <Eye className="size-4" aria-hidden="true" />
                         View
                       </Link>
-                      {transitions.map((nextStatus) => (
+                      {actionableTransitions.map((nextStatus) => (
                         <button
                           key={nextStatus}
                           type="button"
@@ -606,6 +655,11 @@ export function VolunteerAllRequests() {
                           {savingId === request.id ? "Saving…" : `Mark ${statusLabel[nextStatus]}`}
                         </button>
                       ))}
+                      {request.status === "inprogress" && !request.canBeMarkedDone && (
+                        <p className="basis-full text-xs leading-5 text-amber-800" role="status">
+                          Not ready to complete: assign a donor and hospital, complete the donor profile, and ensure enough blood inventory is available.
+                        </p>
+                      )}
                     </div>
                   </article>
                 );
