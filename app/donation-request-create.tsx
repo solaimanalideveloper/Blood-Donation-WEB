@@ -37,7 +37,7 @@ export function DonationRequestCreateForm() {
       );
       if (!response.data?.id) throw new Error("The new donation request was not returned by the server.");
       toast.success("Your donation request has been created.");
-      router.replace("/dashboard/my-donation-requests");
+      router.replace("/dashboard");
     } catch (submitError) {
       setError(
         submitError instanceof ApiError

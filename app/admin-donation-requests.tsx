@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import { CalendarClock, Check, CircleAlert, Droplet, LoaderCircle, ShieldCheck } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -43,6 +44,7 @@ function message(error: unknown) {
 
 export function AdminDonationRequestsPage() {
   const { user } = useAuth();
+  const router = useRouter();
   const [tab, setTab] = useState<"request" | "donate">("request");
   const [requestValues, setRequestValues] = useState<DonationRequestFields>({
     ...EMPTY_REQUEST_FIELDS,
@@ -50,7 +52,6 @@ export function AdminDonationRequestsPage() {
   });
   const [requestSaving, setRequestSaving] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
-  const [createdRequestId, setCreatedRequestId] = useState<string | null>(null);
   const [donorProfile, setDonorProfile] = useState<AdminDonorProfile>(emptyDonorProfile);
   const [savedDonorOptIn, setSavedDonorOptIn] = useState(false);
   const [donorProfileLoading, setDonorProfileLoading] = useState(true);
@@ -59,6 +60,7 @@ export function AdminDonationRequestsPage() {
   const [donorProfileLoadError, setDonorProfileLoadError] = useState<string | null>(null);
   const [donorProfileReload, setDonorProfileReload] = useState(0);
   const [hospitals, setHospitals] = useState<SearchableOption[]>([]);
+  const [hospitalsLoading, setHospitalsLoading] = useState(false);
   const [hospitalSearch, setHospitalSearch] = useState("");
   const [hospitalListError, setHospitalListError] = useState<string | null>(null);
   const [hospitalReload, setHospitalReload] = useState(0);
@@ -109,6 +111,8 @@ export function AdminDonationRequestsPage() {
 
   useEffect(() => {
     const now = new Date();
+    now.setSeconds(0, 0);
+    now.setMinutes(now.getMinutes() + 1);
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     setSlotMin(now.toISOString().slice(0, 16));
   }, []);
@@ -116,10 +120,11 @@ export function AdminDonationRequestsPage() {
   useEffect(() => {
     if (tab !== "donate") return;
     let active = true;
+    setHospitalsLoading(true);
+    setHospitalListError(null);
     const timer = window.setTimeout(() => {
       api.get<SearchableOption[]>("/hospitals", {
         status: "approved",
-        includeImported: true,
         search: hospitalSearch.trim() || undefined,
         page: 1,
         limit: 50,
@@ -127,9 +132,13 @@ export function AdminDonationRequestsPage() {
         if (active) {
           setHospitals(response.data ?? []);
           setHospitalListError(null);
+          setHospitalsLoading(false);
         }
       }).catch((loadError: unknown) => {
-        if (active) setHospitalListError(message(loadError));
+        if (active) {
+          setHospitalListError(message(loadError));
+          setHospitalsLoading(false);
+        }
       });
     }, 250);
     return () => {
@@ -146,15 +155,14 @@ export function AdminDonationRequestsPage() {
     event.preventDefault();
     setRequestSaving(true);
     setRequestError(null);
-    setCreatedRequestId(null);
     try {
       const response = await api.post<{ id: string; status: DonationStatus }>(
         "/donation-requests",
         { ...requestValues, units: Number(requestValues.units) },
       );
       if (!response.data?.id) throw new Error("The new donation request was not returned by the server.");
-      setCreatedRequestId(response.data.id);
       toast.success("Your blood request has been submitted.");
+      router.replace("/dashboard");
     } catch (submitError) {
       setRequestError(message(submitError));
     } finally {
@@ -258,7 +266,6 @@ export function AdminDonationRequestsPage() {
                 </section>
               </div>
               {requestError && <p className="mx-5 mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:mx-7" role="alert">{requestError}</p>}
-              {createdRequestId && <p className="mx-5 mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:mx-7" role="status">Request submitted successfully. Reference: {createdRequestId}</p>}
               <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-7">
                 <button type="submit" disabled={requestSaving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#E54855] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#ce3947] disabled:opacity-60">
                   {requestSaving ? <LoaderCircle className="size-4 animate-spin" /> : <Droplet className="size-4" />}
@@ -314,17 +321,19 @@ export function AdminDonationRequestsPage() {
                     value={selectedHospital?.name || ""}
                     options={hospitals}
                     placeholder="Search approved hospitals"
-                    disabled={!canBookAppointment}
-                    emptyMessage="No approved hospitals found."
-                    onSelect={(name) => setSelectedHospital(hospitals.find((hospital) => hospital.name === name) ?? null)}
+                    emptyMessage={hospitalsLoading ? "Searching hospitals..." : "No approved hospitals found."}
+                    onSelect={(name) => {
+                      setSelectedHospital(hospitals.find((hospital) => hospital.name === name) ?? null);
+                      setAppointmentError(null);
+                    }}
                     onSearch={setHospitalSearch}
                   />
                 </div>
-                <label className="text-sm font-medium text-[#172B43]">Appointment time<input required type="datetime-local" min={slotMin || undefined} value={slotTime} onChange={(event) => setSlotTime(event.target.value)} disabled={!canBookAppointment} className={inputClass} /></label>
+                <label className="text-sm font-medium text-[#172B43]">Appointment time<input required type="datetime-local" min={slotMin || undefined} value={slotTime} onChange={(event) => { setSlotTime(event.target.value); setAppointmentError(null); }} className={inputClass} /></label>
                 {hospitalListError && <p className="inline-flex items-start gap-2 text-sm text-red-700 sm:col-span-2" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" />{hospitalListError}<button type="button" onClick={() => setHospitalReload((value) => value + 1)} className="font-semibold underline">Retry</button></p>}
                 {appointmentError && <p className="inline-flex items-start gap-2 text-sm text-red-700 sm:col-span-2" role="alert"><CircleAlert className="mt-0.5 size-4 shrink-0" />{appointmentError}</p>}
                 <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-                  {!canBookAppointment && <p className="text-xs text-amber-800">Save an eligible, available donor profile before booking.</p>}
+                  {!canBookAppointment && <p className="text-xs text-amber-800">Choose a hospital and time; save an eligible, available donor profile before booking.</p>}
                   <button type="submit" disabled={!canBookAppointment || !selectedHospital || !slotTime || appointmentSaving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172B43] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#223b5b] disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto"><CalendarClock className="size-4" />{appointmentSaving ? "Booking..." : "Book appointment"}</button>
                 </div>
               </form>

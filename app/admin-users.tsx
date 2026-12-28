@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Ban,
   ChevronLeft,
@@ -272,104 +273,86 @@ export function AdminUsersPage() {
             </div>
           )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left">
-              <thead className="bg-slate-50/80 text-xs text-[#172B43]">
-                <tr>
-                  <th scope="col" className="w-14 px-5 py-4 font-semibold">#</th>
-                  <th scope="col" className="px-4 py-4 font-semibold">User</th>
-                  <th scope="col" className="px-4 py-4 font-semibold">Email</th>
-                  <th scope="col" className="px-4 py-4 font-semibold">Role</th>
-                  <th scope="col" className="px-4 py-4 font-semibold">Status</th>
-                  <th scope="col" className="px-4 py-4 font-semibold">Joined At</th>
-                  <th scope="col" className="px-5 py-4 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? Array.from({ length: 5 }, (_, index) => (
-                  <tr key={index}>
-                    <td colSpan={7} className="px-5 py-3"><div className="h-12 animate-pulse rounded-lg bg-slate-50" /></td>
-                  </tr>
-                )) : users.map((member, index) => {
+          <div className="p-4 sm:p-5">
+            {loading ? (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 6 }, (_, index) => <div key={index} className="h-64 animate-pulse rounded-xl bg-slate-50" />)}
+              </div>
+            ) : users.length ? (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {users.map((member, index) => {
                   const isCurrentUser = member.id === currentUser?.id;
                   const displayName = member.name?.trim() || "LifeDrop member";
                   const avatarInitial = displayName[0]?.toUpperCase() || member.email[0]?.toUpperCase() || "?";
                   return (
-                    <tr key={member.id} className="transition hover:bg-slate-50/60">
-                      <td className="px-5 py-3.5 text-sm text-slate-500">{(page - 1) * pageSize + index + 1}</td>
-                      <td className="px-4 py-3.5">
-                        <div className="flex min-w-48 items-center gap-3">
+                    <article key={member.id} className="flex flex-col rounded-xl border border-slate-200 bg-white transition hover:border-blue-200 hover:shadow-sm">
+                      <Link
+                        href={`/dashboard/admin/users/${member.id}`}
+                        aria-label={`View ${displayName}'s details`}
+                        className="block rounded-t-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E54855]"
+                      >
+                        <div className="flex items-start gap-3">
                           <span
-                            className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#172B43] text-xs font-bold text-white"
+                            className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#172B43] text-xs font-bold text-white"
                             style={member.avatarUrl ? { backgroundImage: `url("${member.avatarUrl}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
                             aria-hidden="true"
                           >{member.avatarUrl ? "" : avatarInitial}</span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold text-[#172B43]">{displayName}{isCurrentUser && <span className="ml-1.5 text-xs font-normal text-slate-400">(you)</span>}</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-[#172B43]">{displayName}{isCurrentUser && <span className="ml-1.5 text-xs font-normal text-slate-400">(you)</span>}</p>
+                            <p className="mt-1 break-all text-xs text-slate-500">{member.email}</p>
+                          </div>
+                          <span className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${roleTone[member.role]}`}>{member.role}</span>
+                        </div>
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${member.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+                            <span className={`size-1.5 rounded-full ${member.status === "active" ? "bg-emerald-500" : "bg-red-500"}`} />
+                            {member.status}
+                          </span>
+                          <span className="text-xs text-slate-500">
+                            Joined {new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(member.createdAt))}
                           </span>
                         </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-sm text-slate-600">{member.email}</td>
-                      <td className="px-4 py-3.5">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${roleTone[member.role]}`}>{member.role}</span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${member.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
-                          <span className={`size-1.5 rounded-full ${member.status === "active" ? "bg-emerald-500" : "bg-red-500"}`} />
-                          {member.status}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-sm text-slate-600">
-                        {new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(member.createdAt))}
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <details className="relative inline-block text-left">
-                          <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
-                            Manage
-                          </summary>
-                          <div className="absolute right-0 z-20 mt-1 max-h-72 w-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
-                            <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Change role</p>
-                            {roles.filter((item) => item !== member.role).map((nextRole) => (
-                              <button
-                                key={nextRole}
-                                type="button"
-                                disabled={isCurrentUser}
-                                onClick={() => setPendingAction({
-                                  target: member,
-                                  updates: { role: nextRole },
-                                  description: `Change this account's role to ${nextRole}`,
-                                })}
-                                className="block w-full rounded-lg px-3 py-2 text-left text-xs font-medium capitalize text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                              >{nextRole}</button>
-                            ))}
-                            <div className="my-1 border-t border-slate-100" />
+                        <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-700">View user details <ChevronRight className="size-3.5" /></span>
+                      </Link>
+                      <div className="border-t border-slate-100 p-4">
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Change role to</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {roles.filter((item) => item !== member.role).map((nextRole) => (
                             <button
+                              key={nextRole}
                               type="button"
                               disabled={isCurrentUser}
                               onClick={() => setPendingAction({
                                 target: member,
-                                updates: { status: member.status === "active" ? "blocked" : "active" },
-                                description: member.status === "active" ? "Block access for this account" : "Restore access for this account",
+                                updates: { role: nextRole },
+                                description: `Change this account's role to ${nextRole}`,
                               })}
-                              className={`w-full rounded-lg px-3 py-2 text-left text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${member.status === "active" ? "text-amber-700 hover:bg-amber-50" : "text-emerald-700 hover:bg-emerald-50"}`}
-                            >{member.status === "active" ? "Block user" : "Unblock user"}</button>
-                          </div>
-                        </details>
-                      </td>
-                    </tr>
+                              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium capitalize text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            >{nextRole}</button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isCurrentUser}
+                          onClick={() => setPendingAction({
+                            target: member,
+                            updates: { status: member.status === "active" ? "blocked" : "active" },
+                            description: member.status === "active" ? "Block access for this account" : "Restore access for this account",
+                          })}
+                          className={`mt-3 inline-flex h-9 items-center rounded-lg border px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${member.status === "active" ? "border-amber-200 text-amber-700 hover:bg-amber-50" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"}`}
+                        >{member.status === "active" ? "Block user" : "Unblock user"}</button>
+                      </div>
+                    </article>
                   );
                 })}
-                {!loading && !error && !users.length && (
-                  <tr>
-                    <td colSpan={7} className="px-5 py-16 text-center">
-                      <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Search className="size-5" aria-hidden="true" /></span>
-                      <p className="mt-3 text-sm font-semibold text-[#172B43]">No users found</p>
-                      <p className="mt-1 text-xs text-slate-500">Try changing your search or filters.</p>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+              </div>
+            ) : !error ? (
+              <div className="py-12 text-center">
+                <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Search className="size-5" aria-hidden="true" /></span>
+                <p className="mt-3 text-sm font-semibold text-[#172B43]">No users found</p>
+                <p className="mt-1 text-xs text-slate-500">Try changing your search or filters.</p>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">

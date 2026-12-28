@@ -2,17 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
   Clock3,
   Droplet,
-  Eye,
   FileHeart,
   LoaderCircle,
   MapPin,
-  MoreVertical,
   Pencil,
   RotateCcw,
   Search,
@@ -23,6 +20,7 @@ import { toast } from "react-toastify";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SearchableDropdown } from "@/components/ui/searchable-dropdown";
 import {
   Dialog,
   DialogClose,
@@ -293,17 +291,27 @@ export function AdminRequestsPage() {
           <p className="mt-1 text-sm text-slate-500">Manage, monitor and control all blood donation requests.</p>
         </div>
 
-        <section aria-label="Donation request statistics" className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          {summaryCards.map(({ title, value, tone, icon: Icon }) => (
-            <article key={title} className="flex min-h-[92px] items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_8px_rgba(23,43,67,0.03)]">
-              <span className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-50 ${tone}`}><Icon className="size-5" aria-hidden="true" /></span>
-              <div><p className="text-2xl font-bold leading-none text-[#172B43]">{value === undefined ? "—" : value.toLocaleString()}</p><p className="mt-1.5 text-xs text-slate-500">{title}</p></div>
-            </article>
-          ))}
+        <section aria-label="Donation request statistics" className="mb-5">
+          <div className="mb-3">
+            <h3 className="font-bold text-[#172B43]">Request overview</h3>
+            <p className="mt-1 text-xs text-slate-500">Quick totals by request status; these cards summarize requests and do not filter the list.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            {summaryCards.map(({ title, value, tone, icon: Icon }) => (
+              <article key={title} className="flex min-h-[92px] items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_8px_rgba(23,43,67,0.03)]">
+                <span className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-50 ${tone}`}><Icon className="size-5" aria-hidden="true" /></span>
+                <div><p className="text-2xl font-bold leading-none text-[#172B43]">{value === undefined ? "—" : value.toLocaleString()}</p><p className="mt-1.5 text-xs text-slate-500">{title}</p></div>
+              </article>
+            ))}
+          </div>
         </section>
         {statsError && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">{statsError}<button type="button" onClick={() => void loadStats()} className="ml-3 font-semibold underline">Retry statistics</button></p>}
 
         <section className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_8px_rgba(23,43,67,0.03)] sm:p-5">
+          <div className="mb-4">
+            <h3 className="font-bold text-[#172B43]">Find donation requests</h3>
+            <p className="mt-1 text-xs text-slate-500">Filter by request details. The date range below is when the request was created, not its scheduled donation date.</p>
+          </div>
           <form onSubmit={searchRequests} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <label className="relative block">
               <span className="sr-only">Search by recipient or requester</span>
@@ -312,9 +320,20 @@ export function AdminRequestsPage() {
             </label>
             <label><span className="sr-only">Filter by blood group</span><select value={draftFilters.bloodGroup} onChange={(event) => updateDraft("bloodGroup", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855]"><option value="">All Blood Groups</option>{bloodGroups.map((group) => <option key={group}>{group}</option>)}</select></label>
             <label><span className="sr-only">Filter by status</span><select value={draftFilters.status} onChange={(event) => updateDraft("status", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855]"><option value="">All Statuses</option>{statuses.map((status) => <option key={status} value={status}>{statusLabel[status]}</option>)}</select></label>
-            <label><span className="sr-only">Filter by district</span><select value={draftFilters.district} onChange={(event) => updateDraft("district", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855]"><option value="">All Districts</option>{districtOptions.map((district) => <option key={district.id} value={district.name}>{district.name}</option>)}</select></label>
-            <label className="relative"><span className="sr-only">Created from date</span><CalendarDays className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input aria-label="Created from date" type="date" value={draftFilters.startDate} max={draftFilters.endDate || undefined} onChange={(event) => updateDraft("startDate", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-[#E54855]" /></label>
-            <label className="relative"><span className="sr-only">Created through date</span><CalendarDays className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input aria-label="Created through date" type="date" value={draftFilters.endDate} min={draftFilters.startDate || undefined} onChange={(event) => updateDraft("endDate", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-[#E54855]" /></label>
+            <SearchableDropdown
+              label="District"
+              value={draftFilters.district}
+              options={districtOptions}
+              placeholder="All districts - search"
+              required={false}
+              onSelect={(district) => updateDraft("district", district)}
+            />
+            <label className="block text-xs font-medium text-slate-600">Request created from
+              <input aria-label="Request created from" type="date" value={draftFilters.startDate} max={draftFilters.endDate || undefined} onChange={(event) => updateDraft("startDate", event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855]" />
+            </label>
+            <label className="block text-xs font-medium text-slate-600">Request created through
+              <input aria-label="Request created through" type="date" value={draftFilters.endDate} min={draftFilters.startDate || undefined} onChange={(event) => updateDraft("endDate", event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855]" />
+            </label>
             <div className="flex gap-2 sm:col-span-2 xl:col-span-3">
               <button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#E11D3F] px-4 text-sm font-semibold text-white hover:bg-[#c81937]"><Search className="size-4" />Search</button>
               <button type="button" onClick={resetFilters} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50"><RotateCcw className="size-4" />Reset</button>
@@ -325,48 +344,103 @@ export function AdminRequestsPage() {
         <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(23,43,67,0.035)]">
           <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div><h3 className="font-bold text-[#172B43]">Donation requests</h3><p className="mt-1 text-xs text-slate-500">Showing real requests from the database.</p></div>
-            <label className="flex items-center gap-2 text-xs text-slate-500">Rows per page<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-[#172B43]"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select></label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-xs text-slate-500">Status
+                <select
+                  aria-label="Filter donation requests by status"
+                  value={filters.status}
+                  onChange={(event) => {
+                    const status = event.target.value;
+                    setDraftFilters((current) => ({ ...current, status }));
+                    setFilters((current) => ({ ...current, status }));
+                    setPage(1);
+                  }}
+                  className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-[#172B43]"
+                >
+                  <option value="">All Statuses</option>
+                  {statuses.map((status) => <option key={status} value={status}>{statusLabel[status]}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-slate-500">Rows per page<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-[#172B43]"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select></label>
+            </div>
           </div>
           {error && <div className="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}<button type="button" onClick={() => void loadRequests()} className="ml-3 font-semibold underline">Retry</button></div>}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1390px] text-left">
-              <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500">
-                <tr>
-                  {["#", "Recipient Name", "Blood Group", "Hospital", "District / Location", "Donation Date", "Donation Time", "Requester", "Status", "Created At", "Actions"].map((heading) => <th key={heading} className="whitespace-nowrap px-3 py-3.5 first:pl-5 last:pr-5">{heading}</th>)}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? Array.from({ length: 6 }, (_, index) => <tr key={index}><td colSpan={11} className="px-5 py-3"><div className="h-8 animate-pulse rounded-lg bg-slate-100" /></td></tr>) : requests.map((request, index) => (
-                  <tr key={request.id} className="text-xs text-[#172B43] hover:bg-slate-50/70">
-                    <td className="px-3 py-4 pl-5">{(page - 1) * pageSize + index + 1}</td>
-                    <td className="max-w-40 px-3 py-4 font-semibold">{request.recipientName || "Blood recipient"}</td>
-                    <td className="px-3 py-4"><span className="rounded-full bg-rose-50 px-2.5 py-1 font-bold text-rose-700">{request.bloodGroup}</span></td>
-                    <td className="max-w-44 px-3 py-4">{request.hospitalName || "Not specified"}</td>
-                    <td className="px-3 py-4"><span className="inline-flex items-center gap-1"><MapPin className="size-3.5 text-slate-400" />{[request.upazila, request.district].filter(Boolean).join(", ") || "Not specified"}</span></td>
-                    <td className="whitespace-nowrap px-3 py-4">{formatDate(request.donationDate)}</td>
-                    <td className="whitespace-nowrap px-3 py-4">{request.donationTime || "Not specified"}</td>
-                    <td className="max-w-44 truncate px-3 py-4 font-medium">{request.requesterName || "Not specified"}</td>
-                    <td className="px-3 py-4"><StatusBadge status={request.status} /></td>
-                    <td className="whitespace-nowrap px-3 py-4">{formatCreatedDate(request.createdAt)}</td>
-                    <td className="px-3 py-4 pr-5">
-                      <div className="flex items-center gap-1.5">
-                        <button type="button" onClick={() => setViewing(request)} aria-label={`View ${request.recipientName || "request"} details`} className="inline-flex size-8 items-center justify-center rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50"><Eye className="size-4" /></button>
-                        <button type="button" onClick={() => setEditing(request)} aria-label={`Edit ${request.recipientName || "request"}`} className="inline-flex size-8 items-center justify-center rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50"><Pencil className="size-4" /></button>
-                        <details className="relative">
-                          <summary aria-label={`More actions for ${request.recipientName || "request"}`} className="flex size-8 cursor-pointer list-none items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical className="size-4" /></summary>
-                          <div className="absolute right-0 z-20 mt-1 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
-                            {request.status === "pending" && <><button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "inprogress" } })} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-blue-700 hover:bg-blue-50">Move to In Progress</button><button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "canceled" } })} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50">Cancel request</button></>}
-                            {request.status === "inprogress" && <><button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "done" } })} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50">Mark completed</button><button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "canceled" } })} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50">Cancel request</button></>}
-                            <div className="my-1 border-t border-slate-100" /><button type="button" onClick={() => setConfirmation({ request, action: { type: "delete" } })} className="inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-red-700 hover:bg-red-50"><Trash2 className="size-3.5" />Delete request</button>
-                          </div>
-                        </details>
+          <div className="p-4 sm:p-5">
+            {loading ? (
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 6 }, (_, index) => <div key={index} className="h-64 animate-pulse rounded-xl bg-slate-100" />)}
+              </div>
+            ) : requests.length ? (
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {requests.map((request, index) => (
+                  <article key={request.id} className="flex flex-col overflow-visible rounded-xl border border-slate-200 bg-white transition hover:border-blue-200 hover:shadow-md">
+                    <button
+                      type="button"
+                      onClick={() => setViewing(request)}
+                      aria-label={`View ${request.recipientName || "request"} details`}
+                      className="block w-full flex-1 rounded-t-xl p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E54855]"
+                    >
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block truncate text-base font-bold text-[#172B43]">{request.recipientName || "Blood recipient"}</span>
+                          <span className="mt-1 block text-xs text-slate-500">Request #{(page - 1) * pageSize + index + 1}</span>
+                        </span>
+                        <StatusBadge status={request.status} />
+                      </span>
+                      <span className="mt-4 flex items-center gap-2">
+                        <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700">{request.bloodGroup}</span>
+                        <span className="text-xs text-slate-500">{request.units} units</span>
+                      </span>
+                      <span className="mt-4 grid gap-3 text-sm">
+                        <span>
+                          <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Hospital</span>
+                          <span className="mt-0.5 block truncate font-medium text-[#172B43]">{request.hospitalName || "Not specified"}</span>
+                        </span>
+                        <span>
+                          <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Location</span>
+                          <span className="mt-0.5 flex items-center gap-1 truncate font-medium text-[#172B43]"><MapPin className="size-3.5 shrink-0 text-slate-400" />{[request.upazila, request.district].filter(Boolean).join(", ") || "Not specified"}</span>
+                        </span>
+                        <span className="grid grid-cols-2 gap-3">
+                          <span>
+                            <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Donation date</span>
+                            <span className="mt-0.5 block font-medium text-[#172B43]">{formatDate(request.donationDate)}</span>
+                          </span>
+                          <span>
+                            <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Donation time</span>
+                            <span className="mt-0.5 block font-medium text-[#172B43]">{request.donationTime || "Not specified"}</span>
+                          </span>
+                        </span>
+                        <span>
+                          <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Requester</span>
+                          <span className="mt-0.5 block truncate font-medium text-[#172B43]">{request.requesterName || "Not specified"}</span>
+                        </span>
+                        <span>
+                          <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Created at</span>
+                          <span className="mt-0.5 block font-medium text-[#172B43]">{formatCreatedDate(request.createdAt)}</span>
+                        </span>
+                      </span>
+                      <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-700">View details <ChevronRight className="size-3.5" /></span>
+                    </button>
+                    <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
+                      <span className="text-xs text-slate-500">Request actions</span>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <button type="button" onClick={() => setEditing(request)} aria-label={`Edit ${request.recipientName || "request"}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-blue-200 px-2 text-xs font-medium text-blue-700 hover:bg-blue-50"><Pencil className="size-3.5" />Edit</button>
+                        {request.status === "pending" && <button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "inprogress" } })} className="h-8 rounded-lg border border-blue-200 px-2 text-xs font-medium text-blue-700 hover:bg-blue-50">Move to In Progress</button>}
+                        {request.status === "inprogress" && <button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "done" } })} className="h-8 rounded-lg border border-emerald-200 px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50">Mark completed</button>}
+                        {(request.status === "pending" || request.status === "inprogress") && <button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "canceled" } })} className="h-8 rounded-lg border border-rose-200 px-2 text-xs font-medium text-rose-700 hover:bg-rose-50">Cancel</button>}
+                        <button type="button" onClick={() => setConfirmation({ request, action: { type: "delete" } })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-200 px-2 text-xs font-medium text-red-700 hover:bg-red-50"><Trash2 className="size-3.5" />Delete</button>
                       </div>
-                    </td>
-                  </tr>
+                    </div>
+                  </article>
                 ))}
-                {!loading && !requests.length && <tr><td colSpan={11} className="px-5 py-16 text-center"><span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Droplet className="size-5" /></span><p className="mt-3 text-sm font-semibold text-[#172B43]">No donation requests found</p><p className="mt-1 text-xs text-slate-500">Adjust your search or filters and try again.</p></td></tr>}
-              </tbody>
-            </table>
+              </div>
+            ) : (
+              <div className="py-12 text-center">
+                <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Droplet className="size-5" /></span>
+                <p className="mt-3 text-sm font-semibold text-[#172B43]">No donation requests found</p>
+                <p className="mt-1 text-xs text-slate-500">Adjust your search or filters and try again.</p>
+              </div>
+            )}
           </div>
           <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-slate-500">Showing {total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} of {total} requests</p>
