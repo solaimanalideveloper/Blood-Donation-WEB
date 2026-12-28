@@ -105,7 +105,7 @@ export function AdminProfilePage() {
 
   return (
     <ProtectedRoute allowedRoles={["admin"]}>
-      <DashboardLayout title="My Profile">
+      <DashboardLayout title="My Profile" showFooter={false}>
         <div className="mb-6"><p className="text-sm text-slate-500">Update your administrator account information.</p><h2 className="mt-1 text-2xl font-bold tracking-tight text-[#172B43]">My profile</h2></div>
         {loading ? <div className="max-w-4xl animate-pulse rounded-2xl border border-slate-200 bg-white p-8" aria-busy="true"><div className="h-14 w-56 rounded bg-slate-100" /><div className="mt-6 grid gap-4 sm:grid-cols-2">{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-16 rounded bg-slate-100" />)}</div></div>
           : error && !profile ? <div className="max-w-2xl rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">{error}<button type="button" onClick={() => setReload((value) => value + 1)} className="ml-3 font-semibold underline">Try again</button></div>

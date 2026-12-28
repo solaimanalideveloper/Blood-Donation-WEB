@@ -79,7 +79,7 @@ export function VolunteerProfilePage() {
 
   return (
     <ProtectedRoute allowedRoles={["volunteer"]}>
-      <DashboardLayout title="My Profile">
+      <DashboardLayout title="My Profile" showFooter={false}>
         <section className="max-w-3xl overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(23,43,67,0.04)]">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-7">
             <div className="flex items-center gap-4">

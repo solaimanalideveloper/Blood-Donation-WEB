@@ -34,7 +34,7 @@ export class ApiError extends Error {
 
 type QueryValue = string | number | boolean | null | undefined;
 
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 8_000;
 
 class ApiClient {
   private readonly baseUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");

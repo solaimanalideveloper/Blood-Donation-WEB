@@ -24,6 +24,7 @@ import { useAuth } from "@/hooks/useAuth";
 interface DashboardLayoutProps {
   children: React.ReactNode;
   title?: string;
+  showFooter?: boolean;
 }
 
 const donorNavigation = [
@@ -49,7 +50,7 @@ const adminNavigation = [
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
 ];
 
-export function DashboardLayout({ children, title = "Overview" }: DashboardLayoutProps) {
+export function DashboardLayout({ children, title = "Overview", showFooter = true }: DashboardLayoutProps) {
   const { user, signOut } = useAuth();
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -242,9 +243,11 @@ export function DashboardLayout({ children, title = "Overview" }: DashboardLayou
         <main className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-7 sm:py-8 lg:px-9 lg:py-9">
           {children}
         </main>
-        <footer className="border-t border-slate-200/80 bg-white px-4 py-5 text-center text-sm text-slate-500 sm:px-7 lg:px-9">
-          <p>2026 Blood Donation Application. All rights reserved.</p>
-        </footer>
+        {showFooter && (
+          <footer className="border-t border-slate-200/80 bg-white px-4 py-5 text-center text-sm text-slate-500 sm:px-7 lg:px-9">
+            <p>2026 Blood Donation Application. All rights reserved.</p>
+          </footer>
+        )}
       </div>
     </div>
   );

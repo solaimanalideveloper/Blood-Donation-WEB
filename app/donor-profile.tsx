@@ -116,7 +116,7 @@ export function DonorProfilePage() {
 
   return (
     <ProtectedRoute allowedRoles={["donor"]}>
-      <DashboardLayout title="My Profile">
+      <DashboardLayout title="My Profile" showFooter={false}>
         <div className="mb-6">
           <p className="text-sm font-medium text-slate-500">Manage your donor information and availability.</p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#172B43]">My profile</h2>
