@@ -123,6 +123,26 @@ function HospitalAdmin() {
   return (
     <section className="mx-auto max-w-6xl">
       <h1 className="text-3xl font-bold text-slate-950">Hospital Administration</h1>
+      <section className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="font-bold">Detected Duplicates</h2>
+          <p className="mt-3 text-3xl font-bold">{duplicates.length}</p>
+          {duplicates.slice(0, 5).map((item, index) => (
+            <p key={index} className="mt-2 text-sm text-slate-600">
+              {item.count} hospitals · {item._id?.nameNormalized}
+            </p>
+          ))}
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="font-bold">Hospital Reports</h2>
+          <p className="mt-3 text-3xl font-bold">{reports.length}</p>
+          {reports.slice(0, 5).map((item, index) => (
+            <p key={index} className="mt-2 text-sm text-slate-600">
+              {item.reason}: {item.message || "No message"}
+            </p>
+          ))}
+        </div>
+      </section>
       <section className="mt-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <h2 className="text-xl font-bold">Pending Hospitals</h2>
@@ -162,10 +182,6 @@ function HospitalAdmin() {
             </button>
           </div>
         )}
-      </section>
-      <section className="mt-10 grid gap-6 md:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Detected Duplicates</h2><p className="mt-3 text-3xl font-bold">{duplicates.length}</p>{duplicates.slice(0, 5).map((item, index) => <p key={index} className="mt-2 text-sm text-slate-600">{item.count} hospitals · {item._id?.nameNormalized}</p>)}</div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Hospital Reports</h2><p className="mt-3 text-3xl font-bold">{reports.length}</p>{reports.slice(0, 5).map((item, index) => <p key={index} className="mt-2 text-sm text-slate-600">{item.reason}: {item.message || "No message"}</p>)}</div>
       </section>
       <ConfirmDialog
         open={pendingAction !== null}
