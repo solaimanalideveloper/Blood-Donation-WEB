@@ -207,7 +207,7 @@ export function AdminOverview() {
               <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(23,43,67,0.035)]">
                 <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
                   <div><h3 className="font-bold text-[#172B43]">Recent donation requests</h3><p className="mt-1 text-xs text-slate-500">Latest requests across all statuses</p></div>
-                  <Link href="/dashboard/all-blood-donation-request" className="inline-flex items-center gap-1 text-xs font-semibold text-[#C43643] hover:text-[#9f2733]">View all <ArrowRight className="size-3.5" /></Link>
+                  <Link href="/dashboard/admin/requests" className="inline-flex items-center gap-1 text-xs font-semibold text-[#C43643] hover:text-[#9f2733]">View all <ArrowRight className="size-3.5" /></Link>
                 </div>
                 {data.recentRequests.length ? (
                   <div className="divide-y divide-slate-100">

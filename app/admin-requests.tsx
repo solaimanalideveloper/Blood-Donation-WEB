@@ -1,7 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Droplet, MapPin, MoreHorizontal, X } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Droplet,
+  Eye,
+  FileHeart,
+  LoaderCircle,
+  MapPin,
+  MoreVertical,
+  Pencil,
+  RotateCcw,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "react-toastify";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
@@ -14,55 +31,114 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ApiError, api } from "@/lib/api";
+import { bangladeshDistricts } from "@/lib/bangladesh-location";
 
 type RequestStatus = "pending" | "inprogress" | "done" | "canceled";
-type RequestAction = "approve" | "done" | "cancel" | "delete";
+type RequestFilters = {
+  search: string;
+  bloodGroup: string;
+  status: string;
+  district: string;
+  startDate: string;
+  endDate: string;
+};
+type RequestAction = { type: "status"; status: RequestStatus } | { type: "delete" };
+
 interface AdminRequest {
   id: string;
-  recipientName?: string;
+  recipientName?: string | null;
   bloodGroup: string;
   district: string;
   upazila: string;
+  division?: string;
   units: number;
   status: RequestStatus;
   donationDate?: string;
   donationTime?: string;
   createdAt: string;
+  requesterName?: string | null;
   donorName?: string | null;
   donorEmail?: string | null;
+  donorSnapshot?: {
+    name?: string;
+    email?: string;
+    bloodGroup?: string;
+    district?: string;
+    upazila?: string;
+    phone?: string | null;
+  } | null;
+  hospitalName?: string;
   contactNumber?: string;
   address?: string;
   requestMessage?: string;
 }
 
-const statuses: Array<"all" | RequestStatus> = ["all", "pending", "inprogress", "done", "canceled"];
+interface AdminStats {
+  totalRequests: number;
+  requestsByStatus: Record<RequestStatus, number>;
+}
+
+const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+const districtOptions = [...bangladeshDistricts].sort((a, b) => a.name.localeCompare(b.name));
+const statuses: RequestStatus[] = ["pending", "inprogress", "done", "canceled"];
+const emptyFilters: RequestFilters = {
+  search: "",
+  bloodGroup: "",
+  status: "",
+  district: "",
+  startDate: "",
+  endDate: "",
+};
 const statusLabel: Record<RequestStatus, string> = {
   pending: "Pending",
-  inprogress: "In progress",
+  inprogress: "In Progress",
   done: "Done",
   canceled: "Canceled",
 };
 const statusTone: Record<RequestStatus, string> = {
-  pending: "bg-amber-50 text-amber-800",
-  inprogress: "bg-sky-50 text-sky-800",
-  done: "bg-emerald-50 text-emerald-800",
-  canceled: "bg-slate-100 text-slate-600",
+  pending: "bg-amber-100 text-amber-800",
+  inprogress: "bg-blue-100 text-blue-800",
+  done: "bg-emerald-100 text-emerald-800",
+  canceled: "bg-rose-100 text-rose-800",
 };
 
-function localDate(value?: string) {
+function formatDate(value?: string) {
   if (!value) return "Not specified";
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? "Not specified" : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(date);
+  return Number.isNaN(date.getTime())
+    ? "Not specified"
+    : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(date);
+}
+
+function formatCreatedDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Not specified"
+    : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(date);
 }
 
 function displayError(error: unknown) {
-  return error instanceof ApiError || error instanceof Error ? error.message : "The request could not be completed.";
+  return error instanceof ApiError || error instanceof Error
+    ? error.message
+    : "The request could not be completed.";
+}
+
+function StatusBadge({ status }: { status: RequestStatus }) {
+  return (
+    <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusTone[status]}`}>
+      {statusLabel[status]}
+    </span>
+  );
 }
 
 export function AdminRequestsPage() {
   const [requests, setRequests] = useState<AdminRequest[]>([]);
-  const [status, setStatus] = useState<"all" | RequestStatus>("all");
+  const [draftFilters, setDraftFilters] = useState<RequestFilters>(emptyFilters);
+  const [filters, setFilters] = useState<RequestFilters>(emptyFilters);
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -82,8 +158,13 @@ export function AdminRequestsPage() {
     try {
       const response = await api.get<AdminRequest[]>("/donation-requests", {
         page,
-        limit: 10,
-        ...(status === "all" ? {} : { status }),
+        limit: pageSize,
+        search: filters.search || undefined,
+        bloodGroup: filters.bloodGroup || undefined,
+        status: filters.status || undefined,
+        district: filters.district || undefined,
+        startDate: filters.startDate || undefined,
+        endDate: filters.endDate || undefined,
       });
       setRequests(response.data ?? []);
       setTotal(response.meta?.total ?? 0);
@@ -93,33 +174,61 @@ export function AdminRequestsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, status]);
+  }, [filters, page, pageSize]);
 
-  useEffect(() => { void loadRequests(); }, [loadRequests]);
+  const loadStats = useCallback(async () => {
+    setStatsError(null);
+    try {
+      const response = await api.get<AdminStats>("/dashboard/stats");
+      if (!response.data) throw new Error("The dashboard statistics response was empty.");
+      setStats(response.data);
+    } catch (loadError) {
+      setStatsError(displayError(loadError));
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRequests();
+  }, [loadRequests]);
+
+  useEffect(() => {
+    void loadStats();
+  }, [loadStats]);
+
+  const updateDraft = (key: keyof RequestFilters, value: string) => {
+    setDraftFilters((current) => ({ ...current, [key]: value }));
+  };
+
+  const searchRequests = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPage(1);
+    setFilters({ ...draftFilters });
+  };
+
+  const resetFilters = () => {
+    setDraftFilters(emptyFilters);
+    setFilters(emptyFilters);
+    setPage(1);
+  };
 
   const confirmAction = async () => {
     if (!confirmation) return;
     const { request, action } = confirmation;
     setConfirming(true);
     try {
-      if (action === "delete") {
+      if (action.type === "delete") {
         await api.delete(`/donation-requests/${request.id}`);
         toast.success("Donation request deleted.");
         setConfirmation(null);
         if (requests.length === 1 && page > 1) setPage((value) => value - 1);
         else await loadRequests();
+        await loadStats();
       } else {
-        const next = action === "approve" ? "inprogress" : action === "done" ? "done" : "canceled";
-        await api.patch(`/donation-requests/${request.id}/status`, { status: next });
-        toast.success(
-          action === "approve"
-            ? "Donation request approved."
-            : action === "done"
-              ? "Donation marked as done."
-              : "Donation request canceled.",
-        );
+        await api.patch(`/donation-requests/${request.id}/status`, { status: action.status });
+        toast.success(`Request status changed to ${statusLabel[action.status]}.`);
         setConfirmation(null);
         await loadRequests();
+        await loadStats();
       }
     } catch (actionError) {
       toast.error(displayError(actionError));
@@ -132,11 +241,25 @@ export function AdminRequestsPage() {
     event.preventDefault();
     if (!editing) return;
     const form = new FormData(event.currentTarget);
-    const updates = Object.fromEntries(
-      ["recipientName", "bloodGroup", "district", "upazila", "donationDate", "donationTime", "address", "requestMessage"]
+    const fields = [
+      "recipientName",
+      "bloodGroup",
+      "division",
+      "district",
+      "upazila",
+      "hospitalName",
+      "donationDate",
+      "donationTime",
+      "contactNumber",
+      "address",
+      "requestMessage",
+    ];
+    const updates: Record<string, string | number> = Object.fromEntries(
+      fields
         .map((field) => [field, String(form.get(field) ?? "").trim()])
         .filter(([, value]) => value !== ""),
     );
+    updates.units = Number(form.get("units"));
     setSaving(true);
     try {
       await api.patch(`/donation-requests/${editing.id}`, updates);
@@ -150,115 +273,147 @@ export function AdminRequestsPage() {
     }
   };
 
+  const count = (status: RequestStatus) => stats?.requestsByStatus[status] ?? 0;
+  const confirmationStatus = confirmation?.action.type === "status"
+    ? confirmation.action.status
+    : null;
+  const summaryCards = [
+    { title: "Total Requests", value: stats?.totalRequests, tone: "text-[#E54855]", icon: FileHeart },
+    { title: "Pending Requests", value: count("pending"), tone: "text-amber-600", icon: Clock3 },
+    { title: "In Progress Requests", value: count("inprogress"), tone: "text-blue-600", icon: LoaderCircle },
+    { title: "Completed Requests", value: count("done"), tone: "text-emerald-600", icon: Check },
+    { title: "Cancelled Requests", value: count("canceled"), tone: "text-rose-600", icon: X },
+  ];
+
   return (
     <ProtectedRoute allowedRoles={["admin"]}>
       <DashboardLayout title="All Donation Requests">
-        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div><p className="text-sm text-slate-500">Review and manage blood requests submitted across LifeDrop.</p><h2 className="mt-1 text-2xl font-bold tracking-tight text-[#172B43]">All donation requests</h2></div>
-          <span className="w-fit rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-500 shadow-sm"><strong className="text-[#172B43]">{total.toLocaleString()}</strong> requests</span>
+        <div className="mb-5">
+          <h2 className="text-2xl font-bold tracking-tight text-[#172B43]">All Donation Requests</h2>
+          <p className="mt-1 text-sm text-slate-500">Manage, monitor and control all blood donation requests.</p>
         </div>
 
+        <section aria-label="Donation request statistics" className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {summaryCards.map(({ title, value, tone, icon: Icon }) => (
+            <article key={title} className="flex min-h-[92px] items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_8px_rgba(23,43,67,0.03)]">
+              <span className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-50 ${tone}`}><Icon className="size-5" aria-hidden="true" /></span>
+              <div><p className="text-2xl font-bold leading-none text-[#172B43]">{value === undefined ? "—" : value.toLocaleString()}</p><p className="mt-1.5 text-xs text-slate-500">{title}</p></div>
+            </article>
+          ))}
+        </section>
+        {statsError && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">{statsError}<button type="button" onClick={() => void loadStats()} className="ml-3 font-semibold underline">Retry statistics</button></p>}
+
+        <section className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_8px_rgba(23,43,67,0.03)] sm:p-5">
+          <form onSubmit={searchRequests} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <label className="relative block">
+              <span className="sr-only">Search by recipient or requester</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input value={draftFilters.search} onChange={(event) => updateDraft("search", event.target.value)} placeholder="Search recipient or requester name/email" className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-[#E54855] focus:ring-2 focus:ring-[#E54855]/10" />
+            </label>
+            <label><span className="sr-only">Filter by blood group</span><select value={draftFilters.bloodGroup} onChange={(event) => updateDraft("bloodGroup", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855]"><option value="">All Blood Groups</option>{bloodGroups.map((group) => <option key={group}>{group}</option>)}</select></label>
+            <label><span className="sr-only">Filter by status</span><select value={draftFilters.status} onChange={(event) => updateDraft("status", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855]"><option value="">All Statuses</option>{statuses.map((status) => <option key={status} value={status}>{statusLabel[status]}</option>)}</select></label>
+            <label><span className="sr-only">Filter by district</span><select value={draftFilters.district} onChange={(event) => updateDraft("district", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855]"><option value="">All Districts</option>{districtOptions.map((district) => <option key={district.id} value={district.name}>{district.name}</option>)}</select></label>
+            <label className="relative"><span className="sr-only">Created from date</span><CalendarDays className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input aria-label="Created from date" type="date" value={draftFilters.startDate} max={draftFilters.endDate || undefined} onChange={(event) => updateDraft("startDate", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-[#E54855]" /></label>
+            <label className="relative"><span className="sr-only">Created through date</span><CalendarDays className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input aria-label="Created through date" type="date" value={draftFilters.endDate} min={draftFilters.startDate || undefined} onChange={(event) => updateDraft("endDate", event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-[#E54855]" /></label>
+            <div className="flex gap-2 sm:col-span-2 xl:col-span-3">
+              <button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#E11D3F] px-4 text-sm font-semibold text-white hover:bg-[#c81937]"><Search className="size-4" />Search</button>
+              <button type="button" onClick={resetFilters} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50"><RotateCcw className="size-4" />Reset</button>
+            </div>
+          </form>
+        </section>
+
         <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(23,43,67,0.035)]">
-          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div><h3 className="font-bold text-[#172B43]">Request directory</h3><p className="mt-1 text-xs text-slate-500">Use the action menu to view, edit or manage a request.</p></div>
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-500"><span>Status</span><select value={status} onChange={(event) => { setStatus(event.target.value as "all" | RequestStatus); setPage(1); }} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-[#172B43] outline-none focus:border-[#E54855]">{statuses.map((item) => <option key={item} value={item}>{item === "all" ? "All statuses" : statusLabel[item]}</option>)}</select></label>
+          <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div><h3 className="font-bold text-[#172B43]">Donation requests</h3><p className="mt-1 text-xs text-slate-500">Showing real requests from the database.</p></div>
+            <label className="flex items-center gap-2 text-xs text-slate-500">Rows per page<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-[#172B43]"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select></label>
           </div>
           {error && <div className="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}<button type="button" onClick={() => void loadRequests()} className="ml-3 font-semibold underline">Retry</button></div>}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[940px] text-left">
-              <thead className="bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-400"><tr><th className="px-5 py-3.5 font-semibold">Recipient / Location</th><th className="px-4 py-3.5 font-semibold">Blood</th><th className="px-4 py-3.5 font-semibold">Donation schedule</th><th className="px-4 py-3.5 font-semibold">Status / Donor</th><th className="px-5 py-3.5 text-right font-semibold">Actions</th></tr></thead>
+            <table className="w-full min-w-[1390px] text-left">
+              <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500">
+                <tr>
+                  {["#", "Recipient Name", "Blood Group", "Hospital", "District / Location", "Donation Date", "Donation Time", "Requester", "Status", "Created At", "Actions"].map((heading) => <th key={heading} className="whitespace-nowrap px-3 py-3.5 first:pl-5 last:pr-5">{heading}</th>)}
+                </tr>
+              </thead>
               <tbody className="divide-y divide-slate-100">
-                {loading ? Array.from({ length: 5 }, (_, i) => <tr key={i}><td colSpan={5} className="px-5 py-3"><div className="h-12 animate-pulse rounded-lg bg-slate-50" /></td></tr>) : requests.map((request) => (
-                  <tr key={request.id} className="align-top hover:bg-slate-50/50">
-                    <td className="px-5 py-4"><p className="text-sm font-semibold text-[#172B43]">{request.recipientName || "Blood recipient"}</p><p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><MapPin className="size-3.5" />{request.upazila}, {request.district}</p></td>
-                    <td className="px-4 py-4"><span className="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-[#C43643]"><Droplet className="size-3.5" />{request.bloodGroup}</span><p className="mt-1.5 text-xs text-slate-500">{request.units} unit{request.units === 1 ? "" : "s"}</p></td>
-                    <td className="px-4 py-4"><p className="text-xs font-medium text-[#172B43]">{localDate(request.donationDate)}</p><p className="mt-1 text-xs text-slate-500">{request.donationTime || "Time not specified"}</p></td>
-                    <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusTone[request.status]}`}>{statusLabel[request.status]}</span>{request.status === "inprogress" && <p className="mt-2 max-w-48 truncate text-xs font-medium text-[#172B43]">{request.donorName || "Donor not assigned"}</p>}{request.status === "inprogress" && request.donorEmail && <p className="max-w-48 truncate text-[11px] text-slate-500">{request.donorEmail}</p>}</td>
-                    <td className="px-5 py-4 text-right"><details className="relative inline-block text-left"><summary className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-[#172B43]" aria-label={`Actions for request ${request.id}`}><MoreHorizontal className="size-5" /></summary><div className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
-                      <button type="button" onClick={() => setViewing(request)} className="w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50">View details</button>
-                      <button type="button" onClick={() => setEditing(request)} className="w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50">Edit request</button>
-                      {request.status === "pending" && <><div className="my-1 border-t border-slate-100" /><button type="button" onClick={() => setConfirmation({ request, action: "approve" })} className="w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50">Approve request</button></>}
-                      {request.status === "inprogress" && <><div className="my-1 border-t border-slate-100" /><button type="button" onClick={() => setConfirmation({ request, action: "done" })} className="w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50">Mark done</button><button type="button" onClick={() => setConfirmation({ request, action: "cancel" })} className="w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium text-amber-800 hover:bg-amber-50">Cancel request</button></>}
-                      <div className="my-1 border-t border-slate-100" /><button type="button" onClick={() => setConfirmation({ request, action: "delete" })} className="w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium text-red-700 hover:bg-red-50">Delete request</button>
-                    </div></details></td>
+                {loading ? Array.from({ length: 6 }, (_, index) => <tr key={index}><td colSpan={11} className="px-5 py-3"><div className="h-8 animate-pulse rounded-lg bg-slate-100" /></td></tr>) : requests.map((request, index) => (
+                  <tr key={request.id} className="text-xs text-[#172B43] hover:bg-slate-50/70">
+                    <td className="px-3 py-4 pl-5">{(page - 1) * pageSize + index + 1}</td>
+                    <td className="max-w-40 px-3 py-4 font-semibold">{request.recipientName || "Blood recipient"}</td>
+                    <td className="px-3 py-4"><span className="rounded-full bg-rose-50 px-2.5 py-1 font-bold text-rose-700">{request.bloodGroup}</span></td>
+                    <td className="max-w-44 px-3 py-4">{request.hospitalName || "Not specified"}</td>
+                    <td className="px-3 py-4"><span className="inline-flex items-center gap-1"><MapPin className="size-3.5 text-slate-400" />{[request.upazila, request.district].filter(Boolean).join(", ") || "Not specified"}</span></td>
+                    <td className="whitespace-nowrap px-3 py-4">{formatDate(request.donationDate)}</td>
+                    <td className="whitespace-nowrap px-3 py-4">{request.donationTime || "Not specified"}</td>
+                    <td className="max-w-44 truncate px-3 py-4 font-medium">{request.requesterName || "Not specified"}</td>
+                    <td className="px-3 py-4"><StatusBadge status={request.status} /></td>
+                    <td className="whitespace-nowrap px-3 py-4">{formatCreatedDate(request.createdAt)}</td>
+                    <td className="px-3 py-4 pr-5">
+                      <div className="flex items-center gap-1.5">
+                        <button type="button" onClick={() => setViewing(request)} aria-label={`View ${request.recipientName || "request"} details`} className="inline-flex size-8 items-center justify-center rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50"><Eye className="size-4" /></button>
+                        <button type="button" onClick={() => setEditing(request)} aria-label={`Edit ${request.recipientName || "request"}`} className="inline-flex size-8 items-center justify-center rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50"><Pencil className="size-4" /></button>
+                        <details className="relative">
+                          <summary aria-label={`More actions for ${request.recipientName || "request"}`} className="flex size-8 cursor-pointer list-none items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical className="size-4" /></summary>
+                          <div className="absolute right-0 z-20 mt-1 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                            {request.status === "pending" && <><button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "inprogress" } })} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-blue-700 hover:bg-blue-50">Move to In Progress</button><button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "canceled" } })} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50">Cancel request</button></>}
+                            {request.status === "inprogress" && <><button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "done" } })} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50">Mark completed</button><button type="button" onClick={() => setConfirmation({ request, action: { type: "status", status: "canceled" } })} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50">Cancel request</button></>}
+                            <div className="my-1 border-t border-slate-100" /><button type="button" onClick={() => setConfirmation({ request, action: { type: "delete" } })} className="inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-red-700 hover:bg-red-50"><Trash2 className="size-3.5" />Delete request</button>
+                          </div>
+                        </details>
+                      </div>
+                    </td>
                   </tr>
                 ))}
-                {!loading && !requests.length && <tr><td colSpan={5} className="px-5 py-16 text-center"><span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Droplet className="size-5" /></span><p className="mt-3 text-sm font-semibold text-[#172B43]">No donation requests found</p><p className="mt-1 text-xs text-slate-500">Try a different status filter.</p></td></tr>}
+                {!loading && !requests.length && <tr><td colSpan={11} className="px-5 py-16 text-center"><span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Droplet className="size-5" /></span><p className="mt-3 text-sm font-semibold text-[#172B43]">No donation requests found</p><p className="mt-1 text-xs text-slate-500">Adjust your search or filters and try again.</p></td></tr>}
               </tbody>
             </table>
           </div>
-          <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-slate-500">Showing {total ? (page - 1) * 10 + 1 : 0}–{Math.min(page * 10, total)} of {total} requests</p><div className="flex items-center gap-2"><button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || loading} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft className="size-4" />Previous</button><span className="px-2 text-xs font-medium text-slate-500">Page {page} of {totalPages}</span><button type="button" onClick={() => setPage((value) => Math.min(totalPages, value + 1))} disabled={page >= totalPages || loading} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">Next<ChevronRight className="size-4" /></button></div></div>
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-slate-500">Showing {total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} of {total} requests</p>
+            <div className="flex items-center gap-2"><button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || loading} aria-label="Previous page" className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft className="size-4" /></button><span className="px-2 text-xs font-medium text-slate-500">Page {page} of {totalPages}</span><button type="button" onClick={() => setPage((value) => Math.min(totalPages, value + 1))} disabled={page >= totalPages || loading} aria-label="Next page" className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"><ChevronRight className="size-4" /></button></div>
+          </div>
         </section>
 
-        <Dialog
-          open={Boolean(viewing || editing)}
-          onOpenChange={(open) => {
-            if (!open) {
-              setViewing(null);
-              setEditing(null);
-            }
-          }}
-        >
-          {(viewing || editing) && <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto p-0">
+        <Dialog open={Boolean(viewing || editing)} onOpenChange={(open) => { if (!open) { setViewing(null); setEditing(null); } }}>
+          {(viewing || editing) && <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto p-0">
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-              <div>
-                <DialogTitle>{editing ? "Edit donation request" : "Request details"}</DialogTitle>
-                <DialogDescription className="mt-1 text-xs">Request #{(editing || viewing)?.id}</DialogDescription>
-              </div>
-              <DialogClose
-                render={
-                  <button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="Close dialog" />
-                }
-              ><X className="size-4" /></DialogClose>
+              <div><DialogTitle>{editing ? "Edit donation request" : "Request details"}</DialogTitle><DialogDescription className="mt-1 text-xs">Request #{(editing || viewing)?.id}</DialogDescription></div>
+              <DialogClose render={<button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="Close dialog" />}><X className="size-4" /></DialogClose>
             </div>
             {editing ? <form onSubmit={saveRequest} key={editing.id} className="space-y-4 p-5">
+              <p className="text-xs text-slate-500">The existing API ignores blank optional fields, so leaving one empty will keep its current value.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="text-xs font-semibold text-slate-600">Recipient name<input name="recipientName" maxLength={150} defaultValue={editing.recipientName || ""} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
-                <label className="text-xs font-semibold text-slate-600">Blood group<select name="bloodGroup" defaultValue={editing.bloodGroup} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]">{["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((group) => <option key={group}>{group}</option>)}</select></label>
+                <label className="text-xs font-semibold text-slate-600">Blood group<select name="bloodGroup" required defaultValue={editing.bloodGroup} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]">{bloodGroups.map((group) => <option key={group}>{group}</option>)}</select></label>
+                <label className="text-xs font-semibold text-slate-600">Units<input name="units" type="number" min={1} step={1} required defaultValue={editing.units} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
+                <label className="text-xs font-semibold text-slate-600">Division<input name="division" maxLength={100} defaultValue={editing.division || ""} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
                 <label className="text-xs font-semibold text-slate-600">District<input name="district" required maxLength={100} defaultValue={editing.district} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
                 <label className="text-xs font-semibold text-slate-600">Upazila<input name="upazila" required maxLength={100} defaultValue={editing.upazila} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
+                <label className="text-xs font-semibold text-slate-600">Hospital name<input name="hospitalName" maxLength={200} defaultValue={editing.hospitalName || ""} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
                 <label className="text-xs font-semibold text-slate-600">Donation date<input name="donationDate" type="date" defaultValue={editing.donationDate?.slice(0, 10)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
                 <label className="text-xs font-semibold text-slate-600">Donation time<input name="donationTime" type="time" defaultValue={editing.donationTime} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
+                <label className="text-xs font-semibold text-slate-600 sm:col-span-2">Contact number<input name="contactNumber" maxLength={30} defaultValue={editing.contactNumber || ""} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
                 <label className="text-xs font-semibold text-slate-600 sm:col-span-2">Address<input name="address" maxLength={500} defaultValue={editing.address || ""} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal text-[#172B43]" /></label>
                 <label className="text-xs font-semibold text-slate-600 sm:col-span-2">Request message<textarea name="requestMessage" maxLength={1000} defaultValue={editing.requestMessage || ""} rows={3} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal text-[#172B43]" /></label>
               </div>
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600">Cancel</button><button disabled={saving} type="submit" className="rounded-lg bg-[#E54855] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{saving ? "Saving..." : "Save changes"}</button></div>
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600">Cancel</button><button disabled={saving} type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[#E54855] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{saving && <LoaderCircle className="size-4 animate-spin" />}{saving ? "Saving..." : "Save changes"}</button></div>
             </form> : viewing && <div className="grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2">
-              <Detail label="Recipient" value={viewing.recipientName || "Not specified"} /><Detail label="Blood group / units" value={`${viewing.bloodGroup} · ${viewing.units} units`} /><Detail label="Location" value={`${viewing.upazila}, ${viewing.district}`} /><Detail label="Donation schedule" value={`${localDate(viewing.donationDate)} · ${viewing.donationTime || "Time not specified"}`} /><Detail label="Status" value={statusLabel[viewing.status]} /><Detail label="Donor" value={viewing.donorName || "Not assigned"} />{viewing.donorEmail && <Detail label="Donor email" value={viewing.donorEmail} />}{viewing.contactNumber && <Detail label="Contact" value={viewing.contactNumber} />}{viewing.address && <Detail label="Address" value={viewing.address} />}{viewing.requestMessage && <Detail label="Message" value={viewing.requestMessage} />}
+              <Detail label="Recipient" value={viewing.recipientName || "Not specified"} /><Detail label="Blood group / units" value={`${viewing.bloodGroup} · ${viewing.units} units`} /><Detail label="Hospital" value={viewing.hospitalName || "Not specified"} /><Detail label="Division" value={viewing.division || "Not specified"} /><Detail label="Location" value={[viewing.upazila, viewing.district].filter(Boolean).join(", ") || "Not specified"} /><Detail label="Donation date" value={formatDate(viewing.donationDate)} /><Detail label="Donation time" value={viewing.donationTime || "Not specified"} /><Detail label="Status" value={statusLabel[viewing.status]} /><Detail label="Requester" value={viewing.requesterName || "Not specified"} /><Detail label="Created at" value={formatCreatedDate(viewing.createdAt)} />
+              {(viewing.donorSnapshot || viewing.donorName) && <div className="sm:col-span-2"><h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Donor information</h4><div className="grid gap-x-6 gap-y-4 sm:grid-cols-2"><Detail label="Donor name" value={viewing.donorSnapshot?.name || viewing.donorName || "Not specified"} />{viewing.donorSnapshot?.bloodGroup && <Detail label="Donor blood group" value={viewing.donorSnapshot.bloodGroup} />}{viewing.donorSnapshot?.district && <Detail label="Donor district" value={viewing.donorSnapshot.district} />}{viewing.donorSnapshot?.upazila && <Detail label="Donor upazila" value={viewing.donorSnapshot.upazila} />}</div></div>}
+              {viewing.contactNumber && <Detail label="Contact number" value={viewing.contactNumber} />}{viewing.address && <Detail label="Address" value={viewing.address} />}{viewing.requestMessage && <Detail label="Request message" value={viewing.requestMessage} />}
             </div>}
           </DialogContent>}
         </Dialog>
+
         <ConfirmDialog
           open={confirmation !== null}
           onOpenChange={(open) => { if (!open && !confirming) setConfirmation(null); }}
-          title={
-            confirmation?.action === "delete"
-              ? "Delete donation request?"
-              : confirmation?.action === "approve"
-                ? "Approve donation request?"
-                : confirmation?.action === "done"
-                  ? "Mark donation as done?"
-                  : "Cancel donation request?"
-          }
-          description={
-            confirmation?.action === "delete"
-              ? `This will permanently delete the request for ${confirmation.request.recipientName || "this recipient"}.`
-              : confirmation?.action === "approve"
-                ? `Approve the request for ${confirmation.request.recipientName || "this recipient"} and move it to In Progress?`
-                : confirmation?.action === "done"
-                  ? "Mark this in-progress request as completed?"
-                  : "Cancel this in-progress donation request?"
-          }
-          confirmLabel={
-            confirmation?.action === "delete"
-              ? "Delete request"
-              : confirmation?.action === "approve"
-                ? "Approve request"
-                : confirmation?.action === "done"
-                  ? "Mark done"
-                  : "Cancel request"
-          }
-          destructive={confirmation?.action === "delete" || confirmation?.action === "cancel"}
+          title={confirmation?.action.type === "delete" ? "Delete donation request?" : `Change request status to ${confirmationStatus ? statusLabel[confirmationStatus] : ""}?`}
+          description={confirmation?.action.type === "delete"
+            ? `This will permanently delete the request for ${confirmation.request.recipientName || "this recipient"}.`
+            : `Change the request for ${confirmation?.request.recipientName || "this recipient"} from ${confirmation ? statusLabel[confirmation.request.status] : ""} to ${confirmationStatus ? statusLabel[confirmationStatus] : ""}?`}
+          confirmLabel={confirmation?.action.type === "delete" ? "Delete request" : "Update status"}
+          destructive={confirmation?.action.type === "delete" || (confirmation?.action.type === "status" && confirmation.action.status === "canceled")}
           pending={confirming}
           onConfirm={() => void confirmAction()}
         />
@@ -268,5 +423,5 @@ export function AdminRequestsPage() {
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
-  return <div><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 text-sm font-medium text-[#172B43]">{value}</p></div>;
+  return <div><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 break-words text-sm font-medium text-[#172B43]">{value}</p></div>;
 }

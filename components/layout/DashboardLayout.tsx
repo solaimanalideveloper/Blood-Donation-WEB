@@ -45,7 +45,8 @@ const volunteerNavigation = [
 const adminNavigation = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/admin/users", label: "All Users", icon: UserRound },
-  { href: "/dashboard/all-blood-donation-request", label: "All Donation Requests", icon: FileHeart },
+  { href: "/dashboard/admin/requests", label: "All Donation Requests", icon: FileHeart },
+  { href: "/dashboard/admin/donation-requests", label: "Admin Donation Requests", icon: Droplet },
   { href: "/dashboard/admin/hospitals", label: "Hospital Management", icon: HeartPulse },
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
 ];
@@ -71,6 +72,9 @@ export function DashboardLayout({ children, title = "Overview", showFooter = tru
         { href: "/search-donors", label: "Find Donors", icon: Search },
         ];
 
+  const isAdminRequestsPage =
+    pathname === "/dashboard/admin/requests" ||
+    pathname === "/dashboard/admin/donation-requests";
   const isActive = (href: string) =>
     href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
@@ -100,23 +104,27 @@ export function DashboardLayout({ children, title = "Overview", showFooter = tru
                   isCollapsed ? "justify-center px-2" : "px-3.5"
                 } ${
                 active
-                  ? "bg-[#E54855]/[0.09] text-[#C43643]"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#172B43]"
+                  ? isAdminRequestsPage
+                    ? "bg-[#E11D3F] text-white"
+                    : "bg-[#E54855]/[0.09] text-[#C43643]"
+                  : isAdminRequestsPage
+                    ? "text-slate-300 hover:bg-white/10 hover:text-white"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-[#172B43]"
               }`}
             >
-              <Icon className={`size-[18px] shrink-0 ${active ? "text-[#E54855]" : "text-slate-400 group-hover:text-[#172B43]"}`} aria-hidden="true" />
+              <Icon className={`size-[18px] shrink-0 ${isAdminRequestsPage ? active ? "text-white" : "text-slate-400 group-hover:text-white" : active ? "text-[#E54855]" : "text-slate-400 group-hover:text-[#172B43]"}`} aria-hidden="true" />
               <span className={isCollapsed ? "sr-only" : undefined}>{label}</span>
             </Link>
           );
         })}
       </nav>
-      <div className="border-t border-slate-100 p-3">
+      <div className={`border-t p-3 ${isAdminRequestsPage ? "border-white/10" : "border-slate-100"}`}>
         <button
           type="button"
           onClick={() => void handleSignOut()}
-          className={`flex min-h-11 w-full items-center gap-3 rounded-xl text-sm font-medium text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700 ${isCollapsed ? "justify-center px-2" : "px-3.5"}`}
+          className={`flex min-h-11 w-full items-center gap-3 rounded-xl text-sm font-medium transition-colors ${isAdminRequestsPage ? "text-slate-300 hover:bg-white/10 hover:text-white" : "text-slate-600 hover:bg-red-50 hover:text-red-700"} ${isCollapsed ? "justify-center px-2" : "px-3.5"}`}
         >
-          <LogOut className="size-[18px] text-slate-400" aria-hidden="true" />
+          <LogOut className={`size-[18px] ${isAdminRequestsPage ? "text-slate-400" : "text-slate-400"}`} aria-hidden="true" />
           <span className={isCollapsed ? "sr-only" : undefined}>Log out</span>
         </button>
         {signOutError && <p className="mt-2 px-3 text-xs text-red-700" role="alert">{signOutError}</p>}
@@ -128,15 +136,15 @@ export function DashboardLayout({ children, title = "Overview", showFooter = tru
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#172B43]">
-      <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-slate-200/80 bg-white transition-[width] duration-200 lg:flex ${sidebarCollapsed ? "w-[80px]" : "w-[256px]"}`}>
-        <Link href="/dashboard" className={`flex h-[76px] items-center gap-3 border-b border-slate-100 ${sidebarCollapsed ? "justify-center px-3" : "px-6"}`}>
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r transition-[width] duration-200 lg:flex ${isAdminRequestsPage ? "border-white/10 bg-[#111C3C]" : "border-slate-200/80 bg-white"} ${sidebarCollapsed ? "w-[80px]" : "w-[256px]"}`}>
+        <Link href="/dashboard" className={`flex h-[76px] items-center gap-3 border-b ${isAdminRequestsPage ? "border-white/10" : "border-slate-100"} ${sidebarCollapsed ? "justify-center px-3" : "px-6"}`}>
           <span className="flex size-10 items-center justify-center rounded-xl bg-[#E54855] text-white shadow-sm">
             <Droplet className="size-[21px] fill-white" aria-hidden="true" />
           </span>
-          {!sidebarCollapsed && <span className="text-[19px] font-extrabold tracking-[-0.04em] text-[#172B43]">Life<span className="text-[#E54855]">Drop</span></span>}
+          {!sidebarCollapsed && <span className={`text-[19px] font-extrabold tracking-[-0.04em] ${isAdminRequestsPage ? "text-white" : "text-[#172B43]"}`}>Life<span className="text-[#E54855]">Drop</span></span>}
         </Link>
         {renderNavigation()}
-        <div className={`border-t border-slate-100 py-4 ${sidebarCollapsed ? "px-2 text-center" : "px-6"}`}>
+        <div className={`border-t py-4 ${isAdminRequestsPage ? "border-white/10" : "border-slate-100"} ${sidebarCollapsed ? "px-2 text-center" : "px-6"}`}>
           {!sidebarCollapsed && <p className="text-[11px] font-medium text-slate-400">LifeDrop · Care that connects</p>}
         </div>
       </aside>
@@ -149,15 +157,15 @@ export function DashboardLayout({ children, title = "Overview", showFooter = tru
             aria-label="Close dashboard navigation"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative flex h-full w-[min(84vw,300px)] flex-col border-r border-slate-200 bg-white shadow-xl">
-            <div className="flex h-[76px] items-center justify-between border-b border-slate-100 px-5">
+          <aside className={`relative flex h-full w-[min(84vw,300px)] flex-col border-r shadow-xl ${isAdminRequestsPage ? "border-white/10 bg-[#111C3C]" : "border-slate-200 bg-white"}`}>
+            <div className={`flex h-[76px] items-center justify-between border-b px-5 ${isAdminRequestsPage ? "border-white/10" : "border-slate-100"}`}>
               <Link href="/dashboard" className="flex items-center gap-3" onClick={() => setDrawerOpen(false)}>
                 <span className="flex size-10 items-center justify-center rounded-xl bg-[#E54855] text-white">
                   <Droplet className="size-[21px] fill-white" aria-hidden="true" />
                 </span>
-                <span className="text-[19px] font-extrabold tracking-[-0.04em] text-[#172B43]">Life<span className="text-[#E54855]">Drop</span></span>
+                <span className={`text-[19px] font-extrabold tracking-[-0.04em] ${isAdminRequestsPage ? "text-white" : "text-[#172B43]"}`}>Life<span className="text-[#E54855]">Drop</span></span>
               </Link>
-              <button type="button" onClick={() => setDrawerOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close navigation">
+              <button type="button" onClick={() => setDrawerOpen(false)} className={`rounded-lg p-2 ${isAdminRequestsPage ? "text-slate-300 hover:bg-white/10" : "text-slate-500 hover:bg-slate-100"}`} aria-label="Close navigation">
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
