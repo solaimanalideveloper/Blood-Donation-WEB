@@ -615,27 +615,27 @@ export function VolunteerAllRequests() {
                   (nextStatus) => nextStatus !== "done" || request.canBeMarkedDone,
                 );
                 return (
-                  <article key={request.id} className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_auto] lg:items-center">
-                    <div className="min-w-0">
+                  <article key={request.id} className="grid min-w-0 gap-4 p-4 sm:p-5 md:grid-cols-2 2xl:grid-cols-[minmax(0,1.35fr)_minmax(5rem,.55fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto] 2xl:items-center">
+                    <div className="min-w-0 md:col-span-2 2xl:col-span-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h4 className="truncate font-semibold text-[#172B43]">{request.recipientName || "Recipient"}</h4>
                         <StatusBadge status={request.status} />
                       </div>
                       <p className="mt-1 text-xs text-slate-500">Request #{request.id.slice(-7)}</p>
                     </div>
-                    <p className="flex items-center gap-2 text-sm text-slate-600">
+                    <p className="flex min-w-0 items-center gap-2 text-sm text-slate-600">
                       <Droplet className="size-4 shrink-0 text-[#E54855]" aria-hidden="true" />
                       <span className="font-semibold text-[#C43643]">{request.bloodGroup}</span>
                     </p>
-                    <p className="flex items-center gap-2 text-sm text-slate-600">
+                    <p className="flex min-w-0 items-center gap-2 text-sm text-slate-600">
                       <MapPin className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-                      {request.district}, {request.upazila}
+                      <span className="min-w-0 break-words">{request.district}, {request.upazila}</span>
                     </p>
-                    <p className="flex items-center gap-2 text-sm text-slate-600">
+                    <p className="flex min-w-0 items-center gap-2 text-sm text-slate-600">
                       <CalendarDays className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-                      {formatDonationDate(request)}{request.donationTime ? ` · ${request.donationTime}` : ""}
+                      <span className="min-w-0 break-words">{formatDonationDate(request)}{request.donationTime ? ` · ${request.donationTime}` : ""}</span>
                     </p>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 md:col-span-2 2xl:col-span-1">
                       <Link href={`/donation-requests/${request.id}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#172B43] hover:border-[#E54855]/50 hover:text-[#C43643]">
                         <Eye className="size-4" aria-hidden="true" />
                         View
@@ -646,7 +646,7 @@ export function VolunteerAllRequests() {
                           type="button"
                           disabled={savingId === request.id}
                           onClick={() => void updateStatus(request, nextStatus)}
-                          className={`min-h-10 rounded-lg px-3 text-sm font-semibold transition disabled:cursor-wait disabled:opacity-50 ${
+                          className={`min-h-10 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition disabled:cursor-wait disabled:opacity-50 ${
                             nextStatus === "canceled"
                               ? "border border-red-200 text-red-700 hover:bg-red-50"
                               : "bg-[#172B43] text-white hover:bg-[#223b58]"
