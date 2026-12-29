@@ -70,6 +70,65 @@ class ApiClient {
     return this.request<T>("POST", path, body, undefined, { bearer: true });
   }
 
+  async uploadAvatar(file: File): Promise<string> {
+    if (!this.baseUrl) {
+      throw new ApiError(
+        "NEXT_PUBLIC_API_URL is not configured",
+        0,
+        "API_CONFIGURATION_ERROR",
+      );
+    }
+
+    const url = new URL("api/v1/uploads/avatar", `${this.baseUrl}/`);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15_000);
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: "POST",
+        credentials: "include",
+        signal: controller.signal,
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new ApiError("The upload timed out", 0, "TIMEOUT");
+      }
+      throw new ApiError(
+        error instanceof Error ? error.message : "Could not reach the API",
+        0,
+        "NETWORK_ERROR",
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    let payload: ApiEnvelope<{ url?: unknown }> & ApiErrorBody;
+    try {
+      payload = (await response.json()) as ApiEnvelope<{ url?: unknown }> & ApiErrorBody;
+    } catch {
+      throw new ApiError(
+        "The API returned an invalid response",
+        response.status,
+        "INVALID_RESPONSE",
+      );
+    }
+
+    if (!response.ok) {
+      throw new ApiError(
+        payload.error?.message ?? payload.message ?? "The image upload failed",
+        response.status,
+        payload.error?.code ?? "REQUEST_FAILED",
+        payload.error?.details,
+      );
+    }
+    if (typeof payload.data?.url !== "string") {
+      throw new ApiError("The API returned no image URL", response.status, "INVALID_RESPONSE");
+    }
+    return payload.data.url;
+  }
+
   patch<T>(path: string, body?: unknown) {
     return this.request<T>("PATCH", path, body);
   }

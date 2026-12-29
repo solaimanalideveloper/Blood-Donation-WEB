@@ -20,7 +20,7 @@
 6. Donation status, payment status বা funding amount client থেকে নিজে “confirmed” করবেন না। Payment `paid` কেবল verified backend webhook response থেকে দেখান।
 7. Responsive dashboard-এ sidebar-পরবর্তী content width মাথায় রাখুন; card/table/form-এর long text/actions যেন overlap না করে। Target mobile/tablet/desktop width verify করুন।
 8. Contact form/API error, Gemini timeout/quota, auth failure এবং retry state স্পষ্ট দেখান; success-shaped fallback ব্যবহার করবেন না।
-9. Gemini key server-only (`GEMINI_API_KEY`); কখনো `NEXT_PUBLIC_*` নয়। ImageBB-এর `NEXT_PUBLIC_IMAGEBB_API_KEY` browser-এ public—এটিকে secret হিসেবে বর্ণনা করবেন না।
+9. Gemini key server-only (`GEMINI_API_KEY`); কখনো `NEXT_PUBLIC_*` নয়। Avatar upload backend-এর proxy দিয়ে করতে হবে; ImageBB key শুধু API server-এর `IMAGEBB_API_KEY` হিসেবে থাকবে।
 10. `.env`, `.env.local`, API credentials, user data বা admin password পড়া/output/commit করবেন না।
 11. Route বা API behavior বদলালে দুই project-এর README এবং focused tests একসঙ্গে update করুন।
 
@@ -35,6 +35,7 @@
 
 - 2026-12-30 — যেকোনো পরবর্তী project change-এর সংক্ষিপ্ত dated record রাখার নিয়ম যোগ করা হয়েছে; README-তে বিস্তারিত বর্তমান project documentation রাখার নির্দেশ স্পষ্ট করা হয়েছে।
 - 2026-12-30 — Backend auth documentation হালনাগাদ: web-এর cookie session flow অপরিবর্তিত, API sign-up/sign-in থেকে JWT Bearer token-ও দেয়। Backend `npm test` (44 pass), typecheck ও build pass; frontend code অপরিবর্তিত।
+- 2026-12-30 — Avatar upload ImageBB-তে সরাসরি browser থেকে না গিয়ে backend proxy ব্যবহার করে; browser-exposed key সরানো হয়েছে। Frontend tests (29), typecheck/build pass।
 
 ## Role-specific UI
 

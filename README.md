@@ -15,7 +15,7 @@ Frontend-এর `lib/api.ts` `NEXT_PUBLIC_API_URL`-কে base URL করে `/a
 
 ### Donor
 
-- Register করে profile ও ImageBB avatar দিতে পারে; donor default role।
+- Register করে profile ও backend-proxied ImageBB avatar upload করতে পারে; donor default role।
 - Donor profile, availability/opt-in, blood group ও location manage করে।
 - নিজের donation request তৈরি, দেখা, pending অবস্থায় edit/cancel করতে পারে।
 - Public pending request browse করে; নিজের request ছাড়া অন্য pending request-এ Donate confirmation দিয়ে accept করতে পারে।
@@ -133,16 +133,17 @@ app/api/chat/         server-side Gemini integration
 cd Blood-Donation-WEB
 npm install
 cp .env.example .env.local
-# local API URL, ImageBB key ও server-only Gemini config নিজে configure করুন
+# local API URL ও server-only Gemini config নিজে configure করুন
 npm run dev
 ```
 
 Frontend dev port `3000`; backend সাধারণত `http://localhost:5000`। `NEXT_PUBLIC_API_URL` frontend-কে API origin জানায়।
 
+Avatar upload backend-এর `POST /api/v1/uploads/avatar` endpoint দিয়ে যায়। ImageBB key শুধু backend-এর `IMAGEBB_API_KEY` environment variable-এ রাখুন; frontend-এ ImageBB key লাগবে না।
+
 ### Environment variables
 
 - `NEXT_PUBLIC_API_URL`: backend origin; browser-এ public হওয়া স্বাভাবিক।
-- `NEXT_PUBLIC_IMAGEBB_API_KEY`: direct browser upload-এর জন্য ব্যবহৃত; `NEXT_PUBLIC_` prefix থাকায় এটি browser bundle-এ দেখা যায়—এটিকে private secret ভাববেন না। Key private রাখতে হলে backend upload proxy লাগবে।
 - `GEMINI_API_KEY`: Next server route-এর জন্য server-only; কখনো `NEXT_PUBLIC_` prefix নয়।
 - `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `CHATBOT_REQUIRE_AUTH`: chatbot configuration।
 

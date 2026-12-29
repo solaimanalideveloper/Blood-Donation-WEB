@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ImagePlus, LoaderCircle, Trash2, Upload, UserRound } from "lucide-react";
+import { api } from "@/lib/api";
 
 const maxFileSize = 5 * 1024 * 1024;
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif"]);
@@ -39,34 +40,7 @@ export function AvatarUploadField({
     setUploading(true);
     onUploadingChange?.(true);
     try {
-      const apiKey = process.env.NEXT_PUBLIC_IMAGEBB_API_KEY;
-      if (!apiKey) {
-        throw new Error("ImageBB is not configured. Set NEXT_PUBLIC_IMAGEBB_API_KEY.");
-      }
-
-      const formData = new FormData();
-      formData.append("image", file);
-      const response = await fetch(
-        `https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`,
-        { method: "POST", body: formData },
-      );
-      const result = await response.json() as {
-        success?: boolean;
-        data?: { url?: unknown; display_url?: unknown };
-        error?: { message?: unknown };
-      };
-      const uploadedUrl = result.data?.display_url ?? result.data?.url;
-      if (!response.ok || result.success !== true || typeof uploadedUrl !== "string") {
-        const message = typeof result.error?.message === "string"
-          ? result.error.message.split(apiKey).join("[hidden]")
-          : "Unable to upload this image.";
-        throw new Error(message);
-      }
-      const imageUrl = new URL(uploadedUrl);
-      if (imageUrl.protocol !== "https:") {
-        throw new Error("The image service returned an insecure image URL.");
-      }
-      onChange(imageUrl.toString());
+      onChange(await api.uploadAvatar(file));
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Unable to upload this image.");
     } finally {
