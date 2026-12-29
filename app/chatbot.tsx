@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Bot,
   Check,
@@ -30,36 +31,6 @@ const SUGGESTED_QUESTIONS = [
   "What are the different blood groups?",
 ];
 
-const DEMO_DELAY_MS = 850;
-
-function getDemoResponse(question: string) {
-  const normalizedQuestion = question.toLowerCase();
-  let guidance =
-    "Donation centers check your health and eligibility before every donation. Contact a local blood center for guidance that applies to you.";
-
-  if (normalizedQuestion.includes("prepare")) {
-    guidance =
-      "In general, get a good night's sleep, drink plenty of water, and have a balanced meal before your appointment. Follow any instructions from your donation center.";
-  } else if (normalizedQuestion.includes("after")) {
-    guidance =
-      "After donating, take a few minutes to rest, have a snack and some fluids, and follow the care instructions provided by your donation center.";
-  } else if (normalizedQuestion.includes("often")) {
-    guidance =
-      "The interval depends on the type of donation and local guidelines. Your donation center can tell you when you are eligible to donate again.";
-  } else if (normalizedQuestion.includes("blood group") || normalizedQuestion.includes("blood type")) {
-    guidance =
-      "The main blood groups are A, B, AB, and O, each of which can be positive or negative. A blood center can explain how compatibility is checked.";
-  } else if (normalizedQuestion.includes("happen") || normalizedQuestion.includes("process")) {
-    guidance =
-      "A typical visit includes registration, a brief health screening, the donation, and a short rest with refreshments. The staff will guide you through each step.";
-  } else if (normalizedQuestion.includes("who") || normalizedQuestion.includes("eligible")) {
-    guidance =
-      "Eligibility depends on factors such as age, health, weight, and donation history, and rules vary by location. A qualified staff member will screen you before donation.";
-  }
-
-  return `Frontend demo response (not connected to an AI service):\n\n${guidance}\n\nFor personal medical advice or a definitive eligibility decision, please speak with a healthcare professional or your local blood donation center.`;
-}
-
 function formatTime(date: Date) {
   return new Intl.DateTimeFormat("en", {
     hour: "numeric",
@@ -67,14 +38,19 @@ function formatTime(date: Date) {
   }).format(date);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function Chatbot() {
   const [messages, setMessages] = useState<ChatbotMessage[]>([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const responseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -82,14 +58,13 @@ export function Chatbot() {
 
   useEffect(
     () => () => {
-      if (responseTimeoutRef.current) {
-        clearTimeout(responseTimeoutRef.current);
-      }
+      requestControllerRef.current?.abort();
+      requestControllerRef.current = null;
     },
     [],
   );
 
-  const sendMessage = (rawText: string) => {
+  const sendMessage = async (rawText: string) => {
     const text = rawText.trim();
     if (!text || isTyping) return;
 
@@ -102,30 +77,79 @@ export function Chatbot() {
 
     setMessages((currentMessages) => [...currentMessages, userMessage]);
     setInput("");
+    setError(null);
     setIsTyping(true);
-    responseTimeoutRef.current = setTimeout(() => {
-      const assistantMessage: ChatbotMessage = {
-        id: `${Date.now()}-assistant`,
-        role: "assistant",
-        text: getDemoResponse(text),
-        timestamp: new Date(),
-      };
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
+    const conversation = [
+      ...messages.map(({ role, text: content }) => ({ role, content })),
+      { role: "user" as const, content: text },
+    ].slice(-12);
 
-      setMessages((currentMessages) => [...currentMessages, assistantMessage]);
-      setIsTyping(false);
-      responseTimeoutRef.current = null;
-    }, DEMO_DELAY_MS);
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: conversation }),
+        signal: controller.signal,
+      });
+
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new Error("The chatbot returned an unreadable response. Please try again.");
+      }
+
+      if (!isRecord(payload)) {
+        throw new Error("The chatbot returned an invalid response. Please try again.");
+      }
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error("Please sign in to use the AI Blood Donation Assistant.");
+        }
+        throw new Error(
+          typeof payload.error === "string" ? payload.error : "Unable to get a response. Please try again.",
+        );
+      }
+      if (typeof payload.reply !== "string" || !payload.reply.trim()) {
+        throw new Error("The chatbot returned an empty response. Please try again.");
+      }
+
+      const answer = payload.reply;
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        {
+          id: `${Date.now()}-assistant`,
+          role: "assistant",
+          text: answer,
+          timestamp: new Date(),
+        },
+      ]);
+    } catch (requestError) {
+      if (controller.signal.aborted) return;
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to reach the AI assistant. Please try again.",
+      );
+    } finally {
+      if (requestControllerRef.current === controller) {
+        requestControllerRef.current = null;
+        setIsTyping(false);
+      }
+    }
   };
 
   const clearConversation = () => {
-    if (responseTimeoutRef.current) {
-      clearTimeout(responseTimeoutRef.current);
-      responseTimeoutRef.current = null;
-    }
-
+    requestControllerRef.current?.abort();
+    requestControllerRef.current = null;
     setMessages([]);
     setIsTyping(false);
     setInput("");
+    setError(null);
     setIsClearDialogOpen(false);
     textareaRef.current?.focus();
   };
@@ -133,7 +157,7 @@ export function Chatbot() {
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      sendMessage(input);
+      void sendMessage(input);
     }
   };
 
@@ -286,10 +310,23 @@ export function Chatbot() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              sendMessage(input);
+              void sendMessage(input);
             }}
             className="mx-auto max-w-3xl"
           >
+            {error && (
+              <p className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+                {error}
+                {error.startsWith("Please sign in") && (
+                  <>
+                    {" "}
+                    <Link href="/login" className="font-semibold underline underline-offset-2">
+                      Sign in
+                    </Link>
+                  </>
+                )}
+              </p>
+            )}
             <label htmlFor="chatbot-message" className="sr-only">
               Type your blood donation question
             </label>
@@ -316,7 +353,7 @@ export function Chatbot() {
             </div>
             <div className="mt-2 flex flex-col items-center justify-between gap-1 px-1 text-center text-[11px] text-slate-400 sm:flex-row sm:text-left">
               <span>Enter to send · Shift + Enter for a new line</span>
-              <span>Frontend demo only · Not medical advice</span>
+              <span>AI responses may be inaccurate · Not medical advice</span>
             </div>
           </form>
         </div>
