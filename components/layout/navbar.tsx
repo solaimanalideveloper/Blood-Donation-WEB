@@ -30,6 +30,7 @@ export function Navbar() {
     { href: "/donation-requests", label: "Requests" },
     { href: "/search-donors", label: "Find donors" },
     { href: "/hospitals", label: "Hospitals" },
+    { href: "/contact", label: "Contact" },
   ];
 
   const handleSignOut = async () => {

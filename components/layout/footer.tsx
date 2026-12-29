@@ -9,6 +9,7 @@ const FOOTER_LINKS = [
   { href: "/", label: "Home", key: "home" },
   { href: "/donation-requests", label: "Donation Requests", key: "donations" },
   { href: "/search-donors", label: "Search Donors", key: "search" },
+  { href: "/contact", label: "Contact", key: "contact" },
 ];
 
 export function Footer() {

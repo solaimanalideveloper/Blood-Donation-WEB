@@ -12,7 +12,7 @@ interface DonationRequest {
   district: string;
   upazila: string;
   units: number;
-  status: "pending" | "inprogress";
+  status: "pending";
   createdAt: string;
 }
 
@@ -76,7 +76,7 @@ export function DonationRequestsPage() {
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide text-crimson-700">Community needs</p>
             <h1 className="mt-2 text-3xl font-bold text-slate-900">Blood Donation Requests</h1>
-            <p className="mt-2 text-slate-600">Browse pending and in-progress requests you can support.</p>
+            <p className="mt-2 text-slate-600">Browse pending requests you can support.</p>
           </div>
           {!isAuthenticated && (
             <Link
@@ -170,12 +170,8 @@ export function DonationRequestsPage() {
                     <span className="rounded-full bg-crimson-50 px-3 py-1 text-lg font-bold text-crimson-700">
                       {request.bloodGroup}
                     </span>
-                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      request.status === "inprogress"
-                        ? "bg-blue-50 text-blue-800"
-                        : "bg-amber-50 text-amber-800"
-                    }`}>
-                      {request.status === "inprogress" ? "In progress" : "Pending"}
+                    <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                      Pending
                     </span>
                   </div>
                   <p className="mt-4 font-medium text-slate-800">

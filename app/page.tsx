@@ -4,6 +4,7 @@ import { CtaSection } from "@/components/ui/cta-section";
 import { AnimateOnScroll } from "@/components/ui/animate-on-scroll";
 import { PendingRequestsPreview } from "@/app/pending-requests-preview";
 import { MapPin, Search, UserPlus } from "lucide-react";
+import { ContactUs } from "@/components/contact/contact-us";
 
 const HOW_IT_WORKS = [
   {
@@ -84,6 +85,7 @@ export default function Home() {
         </AnimateOnScroll>
       </section>
 
+      <ContactUs />
     </main>
   );
 }

@@ -339,6 +339,7 @@ export function Chatbot() {
                 onKeyDown={handleInputKeyDown}
                 placeholder="Ask a question about blood donation..."
                 rows={1}
+                maxLength={2000}
                 disabled={isTyping}
                 className="max-h-32 min-h-10 flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-sm leading-5 text-slate-800 outline-none placeholder:text-slate-400 focus:ring-0 disabled:opacity-60 sm:text-[15px]"
               />

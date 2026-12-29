@@ -13,6 +13,7 @@ import {
   HeartPulse,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -53,6 +54,7 @@ const adminNavigation = [
   { href: "/dashboard/admin/donation-requests", label: "Admin Donation Requests", icon: Droplet },
   { href: "/dashboard/admin/funding", label: "Funding & Payments", icon: CircleDollarSign },
   { href: "/dashboard/admin/hospitals", label: "Hospital Management", icon: HeartPulse },
+  { href: "/dashboard/contacts", label: "Contact Messages", icon: Mail },
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
   { href: "/dashboard/chatbot", label: "AI Chatbot", icon: Bot },
 ];

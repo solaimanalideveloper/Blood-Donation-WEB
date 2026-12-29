@@ -1,6 +1,5 @@
 import { ApiError as GeminiApiError, GoogleGenAI } from "@google/genai";
-import { NextResponse } from "next/server";
-import { WEBSITE_CONTEXT } from "@/lib/ai/website-context";
+import { WEBSITE_CONTEXT } from "../../../lib/ai/website-context.js";
 
 export const runtime = "nodejs";
 
@@ -118,27 +117,27 @@ function isTemporaryGeminiError(error: unknown) {
   );
 }
 
-function getSafeGeminiErrorMessage(error: unknown) {
-  if (!(error instanceof Error)) return "Unknown SDK error";
+function isNetworkError(error: unknown) {
+  if (!(error instanceof Error)) return false;
 
-  return error.message
-    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[redacted]")
-    .replace(/(api[_-]?key\s*[:=]\s*)[^\s,;]+/gi, "$1[redacted]")
-    .slice(0, 300);
+  return (
+    (error instanceof TypeError && /fetch|network/i.test(error.message)) ||
+    /ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up/i.test(error.message)
+  );
 }
 
 function getGeminiErrorResponse(error: unknown) {
   const status = getGeminiStatus(error);
   if (status === 429) {
-    return NextResponse.json(
-      { error: "Gemini quota limit reached. Please try again later." },
+    return Response.json(
+      { error: "Gemini is rate-limited or its quota is exhausted. Please try again later." },
       { status: 429, headers: { "Retry-After": "60" } },
     );
   }
   if (isTemporaryGeminiError(error)) {
     const timedOut =
       error instanceof Error && /timeout|timed out|deadline exceeded|aborted/i.test(error.message);
-    return NextResponse.json(
+    return Response.json(
       {
         error: timedOut
           ? "Gemini took too long to respond. Please try again."
@@ -147,21 +146,27 @@ function getGeminiErrorResponse(error: unknown) {
       { status: timedOut ? 504 : 503, headers: { "Retry-After": "30" } },
     );
   }
+  if (isNetworkError(error)) {
+    return Response.json(
+      { error: "Unable to connect to Gemini right now. Please check your connection and try again." },
+      { status: 503, headers: { "Retry-After": "30" } },
+    );
+  }
 
   if (status === 401 || status === 403) {
-    return NextResponse.json(
+    return Response.json(
       { error: "Gemini rejected the API key or its access. Check the key and API permissions." },
       { status: 502 },
     );
   }
   if (status === 404) {
-    return NextResponse.json(
+    return Response.json(
       { error: "Gemini could not find this model. Check GEMINI_MODEL and GEMINI_FALLBACK_MODEL." },
       { status: 502 },
     );
   }
   if (status === 400) {
-    return NextResponse.json(
+    return Response.json(
       { error: "Gemini rejected the request settings. Check the configured model and generation options." },
       { status: 502 },
     );
@@ -170,9 +175,8 @@ function getGeminiErrorResponse(error: unknown) {
   console.error("Gemini chatbot request failed", {
     status,
     name: error instanceof Error ? error.name : "UnknownError",
-    message: getSafeGeminiErrorMessage(error),
   });
-  return NextResponse.json(
+  return Response.json(
     { error: "দুঃখিত, এখন উত্তর তৈরি করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।" },
     { status: 502 },
   );
@@ -180,7 +184,7 @@ function getGeminiErrorResponse(error: unknown) {
 
 export async function POST(request: Request) {
   if (isRateLimited(request)) {
-    return NextResponse.json(
+    return Response.json(
       { error: "You have reached the chat limit. Please wait a minute and try again." },
       { status: 429, headers: { "Retry-After": "60" } },
     );
@@ -189,13 +193,13 @@ export async function POST(request: Request) {
   if (process.env.CHATBOT_REQUIRE_AUTH?.trim().toLowerCase() !== "false") {
     const authStatus = await checkAuthenticatedSession(request);
     if (authStatus === "unauthenticated") {
-      return NextResponse.json(
+      return Response.json(
         { error: "Chatbot ব্যবহার করতে আগে login করুন।" },
         { status: 401 },
       );
     }
     if (authStatus === "unavailable") {
-      return NextResponse.json(
+      return Response.json(
         { error: "Unable to verify your session right now. Please try again." },
         { status: 503 },
       );
@@ -204,40 +208,40 @@ export async function POST(request: Request) {
 
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: "The message is too large." }, { status: 413 });
+    return Response.json({ error: "The message is too large." }, { status: 413 });
   }
 
   let payload: unknown;
   try {
     const rawBody = await request.text();
     if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
-      return NextResponse.json({ error: "The message is too large." }, { status: 413 });
+      return Response.json({ error: "The message is too large." }, { status: 413 });
     }
     payload = JSON.parse(rawBody);
   } catch {
-    return NextResponse.json({ error: "একটি valid message পাঠান।" }, { status: 400 });
+    return Response.json({ error: "একটি valid message পাঠান।" }, { status: 400 });
   }
 
   const messages = isRecord(payload) ? parseMessages(payload.messages) : null;
   if (!messages?.length || messages[messages.length - 1].role !== "user") {
-    return NextResponse.json(
+    return Response.json(
       { error: "একটি valid message পাঠান।" },
       { status: 400 },
     );
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash";
   const fallbackModel =
     process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite";
   if (!apiKey) {
-    return NextResponse.json(
+    return Response.json(
       { error: "The AI assistant is not configured. Please contact the site administrator." },
       { status: 503 },
     );
   }
   if (!/^[a-zA-Z0-9._-]+$/.test(model) || !/^[a-zA-Z0-9._-]+$/.test(fallbackModel)) {
-    return NextResponse.json(
+    return Response.json(
       { error: "The configured AI model is invalid." },
       { status: 503 },
     );
@@ -290,13 +294,13 @@ ${WEBSITE_CONTEXT}`;
 
     const reply = result.output_text?.trim();
     if (!reply) {
-      return NextResponse.json(
+      return Response.json(
         { error: "Gemini did not return a response. Please try asking another way." },
         { status: 502 },
       );
     }
 
-    return NextResponse.json({ reply }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ reply }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return getGeminiErrorResponse(error);
   }

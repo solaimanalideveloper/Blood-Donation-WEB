@@ -8,6 +8,14 @@ import { getDonationRequestBackHref } from "@/lib/donation-request-navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { toast } from "react-toastify";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { canAcceptDonation } from "@/lib/donation-request-donate";
 
 type RequestStatus = "pending" | "inprogress" | "done" | "canceled";
 
@@ -33,6 +41,9 @@ interface DonationRequest {
     phone: string | null;
     email: string;
   } | null;
+  requesterName?: string | null;
+  requesterEmail?: string | null;
+  isRequester?: boolean;
 }
 
 function DonationRequestDetails({ id }: { id: string }) {
@@ -42,6 +53,8 @@ function DonationRequestDetails({ id }: { id: string }) {
   const [request, setRequest] = useState<DonationRequest | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isDonateOpen, setIsDonateOpen] = useState(false);
+  const [isDonating, setIsDonating] = useState(false);
 
   const loadRequest = useCallback(async () => {
     setIsLoading(true);
@@ -67,6 +80,29 @@ function DonationRequestDetails({ id }: { id: string }) {
   useEffect(() => {
     void loadRequest();
   }, [loadRequest]);
+
+  const canDonate = request
+    ? canAcceptDonation(request.status, user?.role, user?.status, request.isRequester === true)
+    : false;
+
+  const confirmDonation = async () => {
+    if (!request || isDonating) return;
+    setIsDonating(true);
+    try {
+      await api.patch(`/donation-requests/${request.id}/status`, { status: "inprogress" });
+      setIsDonateOpen(false);
+      toast.success("You have accepted this donation request.");
+      await loadRequest();
+    } catch (donationError) {
+      toast.error(
+        donationError instanceof Error
+          ? donationError.message
+          : "Unable to accept this donation request.",
+      );
+    } finally {
+      setIsDonating(false);
+    }
+  };
 
   return (
     <DashboardLayout title="Donation Request">
@@ -98,6 +134,9 @@ function DonationRequestDetails({ id }: { id: string }) {
             </span>
           </div>
           <dl className="mt-8 grid gap-6 sm:grid-cols-2">
+            <div><dt className="text-sm text-slate-500">Requester</dt><dd className="mt-1 font-medium">{request.requesterName || "Not specified"}</dd></div>
+            <div><dt className="text-sm text-slate-500">Requester email</dt><dd className="mt-1 font-medium">{request.requesterEmail || "Not specified"}</dd></div>
+            <div><dt className="text-sm text-slate-500">Recipient</dt><dd className="mt-1 font-medium">{request.recipientName || "Not specified"}</dd></div>
             {request.contactNumber && <div><dt className="text-sm text-slate-500">Contact number</dt><dd className="mt-1 font-medium"><a href={`tel:${request.contactNumber}`} className="text-crimson-700 underline">{request.contactNumber}</a></dd></div>}
             <div><dt className="text-sm text-slate-500">Recipient location</dt><dd className="mt-1 font-medium">{[request.division, request.district, request.upazila].filter(Boolean).join(", ")}</dd></div>
             <div><dt className="text-sm text-slate-500">Hospital</dt><dd className="mt-1 font-medium">{request.hospitalName || "Not specified"}</dd></div>
@@ -106,12 +145,10 @@ function DonationRequestDetails({ id }: { id: string }) {
             <div><dt className="text-sm text-slate-500">Requested donation time</dt><dd className="mt-1 font-medium">{request.donationTime || "Not specified"}</dd></div>
             <div><dt className="text-sm text-slate-500">Posted</dt><dd className="mt-1 font-medium">{new Date(request.createdAt).toLocaleDateString()}</dd></div>
           </dl>
-          {request.requestMessage && (
-            <section className="mt-8 border-t border-border pt-6">
-              <h3 className="font-semibold text-slate-900">Request message</h3>
-              <p className="mt-2 whitespace-pre-wrap text-slate-600">{request.requestMessage}</p>
-            </section>
-          )}
+          <section className="mt-8 border-t border-border pt-6">
+            <h3 className="font-semibold text-slate-900">Request message</h3>
+            <p className="mt-2 whitespace-pre-wrap text-slate-600">{request.requestMessage || "Not specified"}</p>
+          </section>
           {request.donorSnapshot && (
             <section className="mt-8 border-t border-border pt-6">
               <h2 className="font-semibold text-slate-900">Donor details</h2>
@@ -120,9 +157,55 @@ function DonationRequestDetails({ id }: { id: string }) {
               <p className="mt-1 text-slate-600">{request.donorSnapshot.email}</p>
             </section>
           )}
+          {canDonate && (
+            <button
+              type="button"
+              onClick={() => setIsDonateOpen(true)}
+              className="mt-8 w-full rounded-lg bg-crimson-600 px-5 py-3 font-semibold text-white transition hover:bg-crimson-700 sm:w-auto"
+            >
+              Donate
+            </button>
+          )}
           <Link href={backHref} className="mt-8 inline-block font-medium text-crimson-700 underline">
             Back to requests
           </Link>
+          <Dialog open={isDonateOpen} onOpenChange={(open) => {
+            if (!isDonating) setIsDonateOpen(open);
+          }}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto">
+              <DialogTitle>Confirm your donation</DialogTitle>
+              <DialogDescription className="mt-1">
+                Review the request and confirm that you can donate.
+              </DialogDescription>
+              <dl className="mt-5 grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+                <div><dt className="text-sm text-slate-500">Donor name</dt><dd className="mt-1 font-medium">{user?.name || "Not specified"}</dd></div>
+                <div><dt className="text-sm text-slate-500">Donor email</dt><dd className="mt-1 break-all font-medium">{user?.email}</dd></div>
+                <div><dt className="text-sm text-slate-500">Recipient</dt><dd className="mt-1 font-medium">{request.recipientName || "Not specified"}</dd></div>
+                <div><dt className="text-sm text-slate-500">Blood group</dt><dd className="mt-1 font-medium">{request.bloodGroup}</dd></div>
+                <div><dt className="text-sm text-slate-500">Location</dt><dd className="mt-1 font-medium">{request.district}, {request.upazila}</dd></div>
+                <div><dt className="text-sm text-slate-500">Hospital</dt><dd className="mt-1 font-medium">{request.hospitalName || "Not specified"}</dd></div>
+                <div><dt className="text-sm text-slate-500">Donation date and time</dt><dd className="mt-1 font-medium">{request.donationDate || "Not specified"} · {request.donationTime || "Not specified"}</dd></div>
+              </dl>
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  disabled={isDonating}
+                  onClick={() => setIsDonateOpen(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isDonating}
+                  onClick={() => void confirmDonation()}
+                  className="rounded-lg bg-crimson-600 px-4 py-2.5 font-semibold text-white hover:bg-crimson-700 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {isDonating ? "Submitting..." : "Confirm Donation"}
+                </button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </section>
       ) : null}
     </DashboardLayout>
