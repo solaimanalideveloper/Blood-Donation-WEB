@@ -79,7 +79,7 @@ class ApiClient {
       );
     }
 
-    const url = new URL("api/v1/uploads/avatar", `${this.baseUrl}/`);
+    const url = this.createUrl("api/v1/uploads/avatar");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
     let response: Response;
@@ -240,7 +240,7 @@ class ApiClient {
       isHealthCheck || normalizedPath.startsWith("api/v1/")
         ? normalizedPath
         : `api/v1/${normalizedPath}`;
-    const url = new URL(`${this.baseUrl}/${apiPath}`);
+    const url = this.createUrl(apiPath);
 
     for (const [key, value] of Object.entries(params ?? {})) {
       if (value !== null && value !== undefined) {
@@ -335,6 +335,29 @@ class ApiClient {
       credentials: init.credentials ?? "same-origin",
       headers,
     });
+  }
+
+  private createUrl(path: string) {
+    if (!this.baseUrl) {
+      throw new ApiError(
+        "NEXT_PUBLIC_API_URL is not configured",
+        0,
+        "API_CONFIGURATION_ERROR",
+      );
+    }
+
+    if (this.baseUrl.startsWith("/")) {
+      if (typeof window === "undefined") {
+        throw new ApiError(
+          "A relative NEXT_PUBLIC_API_URL can only be used in the browser",
+          0,
+          "API_CONFIGURATION_ERROR",
+        );
+      }
+      return new URL(`${this.baseUrl}/${path}`, window.location.origin);
+    }
+
+    return new URL(`${this.baseUrl}/${path}`);
   }
 }
 

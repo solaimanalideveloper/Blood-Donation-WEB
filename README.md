@@ -143,9 +143,12 @@ Avatar upload backend-এর `POST /api/v1/uploads/avatar` endpoint দিয়ে
 
 ### Environment variables
 
-- `NEXT_PUBLIC_API_URL`: backend origin; browser-এ public হওয়া স্বাভাবিক।
+- `NEXT_PUBLIC_API_URL`: local development-এ backend origin। Vercel-এ frontend ও API আলাদা deployment হলে `/api-proxy` দিন, যাতে browser request frontend origin-এই থাকে।
+- `API_PROXY_TARGET`: `/api-proxy` rewrite-এর জন্য backend-এর absolute origin; এটি server-side build/deployment variable।
 - `GEMINI_API_KEY`: Next server route-এর জন্য server-only; কখনো `NEXT_PUBLIC_` prefix নয়।
 - `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `CHATBOT_REQUIRE_AUTH`: chatbot configuration।
+
+Vercel frontend-এ same-origin cookie proxy চালু করতে `NEXT_PUBLIC_API_URL=/api-proxy` এবং `API_PROXY_TARGET=https://<backend-deployment-origin>` সেট করুন। Backend-এ `CORS_ORIGIN` ও `FRONTEND_URL`-এ frontend-এর exact origin, আর `API_URL`/`BETTER_AUTH_URL`-এ backend origin দিন। এতে browser cookie frontend host-এ first-party cookie হিসেবে থাকে। বিকল্পভাবে `app.example.com` ও `api.example.com` custom subdomain ব্যবহার করা যায়।
 
 কোনো `.env*` file commit করবেন না। কেবল `.env.example`-এ placeholder রাখা যাবে।
 

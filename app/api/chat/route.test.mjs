@@ -198,15 +198,19 @@ test("chat auth forwards a valid Bearer header and does not rely on the session 
   const originalFetch = globalThis.fetch;
   const originalRequireAuth = process.env.CHATBOT_REQUIRE_AUTH;
   const originalApiUrl = process.env.NEXT_PUBLIC_API_URL;
+  const originalProxyTarget = process.env.API_PROXY_TARGET;
   const accessTokenFixture = randomBytes(32).toString("base64url");
   const cookieFixture = randomBytes(32).toString("base64url");
   const sessionCookie = `blood-donation.session_token=${cookieFixture}`;
   let forwardedHeaders = null;
   setConfiguredKey();
   process.env.CHATBOT_REQUIRE_AUTH = "true";
-  process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000";
+  process.env.NEXT_PUBLIC_API_URL = "/api-proxy";
+  process.env.API_PROXY_TARGET = "https://api.example.test";
   createInteraction = async () => ({ output_text: "Authenticated reply." });
-  globalThis.fetch = async (_input, init) => {
+  let authCheckUrl;
+  globalThis.fetch = async (input, init) => {
+    authCheckUrl = String(input);
     forwardedHeaders = new Headers(init.headers);
     return Response.json({ data: { id: "user-1" } });
   };
@@ -232,6 +236,7 @@ test("chat auth forwards a valid Bearer header and does not rely on the session 
       ),
     );
     assert.equal(bearerResponse.status, 200);
+    assert.equal(authCheckUrl, "https://api.example.test/api/v1/auth/me");
     assert.equal(forwardedHeaders?.get("authorization"), `Bearer ${accessTokenFixture}`);
     assert.equal(forwardedHeaders?.get("cookie"), null);
   } finally {
@@ -240,5 +245,7 @@ test("chat auth forwards a valid Bearer header and does not rely on the session 
     else process.env.CHATBOT_REQUIRE_AUTH = originalRequireAuth;
     if (originalApiUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;
     else process.env.NEXT_PUBLIC_API_URL = originalApiUrl;
+    if (originalProxyTarget === undefined) delete process.env.API_PROXY_TARGET;
+    else process.env.API_PROXY_TARGET = originalProxyTarget;
   }
 });

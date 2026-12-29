@@ -52,9 +52,11 @@ function isRateLimited(request: Request) {
 }
 
 async function checkAuthenticatedSession(request: Request) {
-  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
+  const apiBaseUrl = (
+    process.env.API_PROXY_TARGET ?? process.env.NEXT_PUBLIC_API_URL
+  )?.replace(/\/+$/, "");
   const authorization = request.headers.get("authorization");
-  if (!apiBaseUrl) return "unavailable";
+  if (!apiBaseUrl || apiBaseUrl.startsWith("/")) return "unavailable";
   if (!authorization) return "unauthenticated";
 
   const controller = new AbortController();
