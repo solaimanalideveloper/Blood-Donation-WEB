@@ -105,15 +105,15 @@ export function AdminDashboard() {
     try {
       const [statsResponse, usersResponse, requestsResponse, inventoryResponse] =
         await Promise.all([
-          api.get<DashboardStats>("/dashboard/stats"),
-          api.get<unknown[]>("/users", { page: 1, limit: 1 }),
-          api.get<RecentRequest[]>("/donation-requests", {
+          api.getProtected<DashboardStats>("/dashboard/stats"),
+          api.getProtected<unknown[]>("/users", { page: 1, limit: 1 }),
+          api.getProtected<RecentRequest[]>("/donation-requests", {
             page: 1,
             limit: 6,
             sortBy: "createdAt",
             sortOrder: "desc",
           }),
-          api.get<InventoryEntry[]>("/dashboard/inventory-summary"),
+          api.getProtected<InventoryEntry[]>("/dashboard/inventory-summary"),
         ]);
 
       if (

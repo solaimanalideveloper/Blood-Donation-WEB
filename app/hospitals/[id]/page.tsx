@@ -79,7 +79,7 @@ export default function HospitalDetailsPage() {
           <input value={reportMessage} onChange={(event) => setReportMessage(event.target.value)} maxLength={1000} placeholder="Optional details" className="min-w-0 flex-1 rounded-lg border px-3 py-2.5" />
           <button onClick={async () => {
             try {
-              await api.post(`/hospitals/${params.id}/reports`, { reason: reportReason, message: reportMessage });
+              await api.postProtected(`/hospitals/${params.id}/reports`, { reason: reportReason, message: reportMessage });
               toast.success("Hospital report submitted.");
               setReportMessage("");
             } catch (reportError) {

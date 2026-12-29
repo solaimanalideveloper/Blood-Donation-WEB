@@ -31,7 +31,7 @@ export function DonationRequestCreateForm() {
     setSaving(true);
     setError(null);
     try {
-      const response = await api.post<{ id: string; status: DonationStatus }>(
+      const response = await api.postProtected<{ id: string; status: DonationStatus }>(
         "/donation-requests",
         { ...values, units: Number(values.units) },
       );

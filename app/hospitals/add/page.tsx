@@ -36,7 +36,7 @@ function AddHospitalForm() {
     const form = new FormData(event.currentTarget);
     setSubmitting(true);
     try {
-      await api.post("/hospitals", {
+      await api.postProtected("/hospitals", {
         name: form.get("name"),
         nameBn: form.get("nameBn"),
         hospitalType: form.get("hospitalType"),

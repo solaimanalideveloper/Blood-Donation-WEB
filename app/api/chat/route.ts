@@ -53,16 +53,16 @@ function isRateLimited(request: Request) {
 
 async function checkAuthenticatedSession(request: Request) {
   const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
-  const cookie = request.headers.get("cookie");
+  const authorization = request.headers.get("authorization");
   if (!apiBaseUrl) return "unavailable";
-  if (!cookie) return "unauthenticated";
+  if (!authorization) return "unauthenticated";
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5_000);
 
   try {
     const response = await fetch(`${apiBaseUrl}/api/v1/auth/me`, {
-      headers: { cookie },
+      headers: { authorization },
       cache: "no-store",
       signal: controller.signal,
     });

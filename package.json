@@ -8,7 +8,7 @@
     "start": "next start --port 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --experimental-test-module-mocks --test lib/volunteer-request-pagination.test.mjs lib/donation-request-navigation.test.mjs lib/donation-request-donate.test.mjs lib/contact.test.mjs app/api/chat/route.test.mjs"
+    "test": "node --experimental-strip-types --experimental-test-module-mocks --test lib/volunteer-request-pagination.test.mjs lib/donation-request-navigation.test.mjs lib/donation-request-donate.test.mjs lib/contact.test.mjs lib/api.test.mjs app/api/chat/route.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

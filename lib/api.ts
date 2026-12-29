@@ -38,21 +38,118 @@ const REQUEST_TIMEOUT_MS = 8_000;
 
 class ApiClient {
   private readonly baseUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
+  private accessToken: string | null = null;
+  private authInitialized = false;
+  private resolveAuthInitialized!: () => void;
+  private readonly authInitializedPromise = new Promise<void>((resolve) => {
+    this.resolveAuthInitialized = resolve;
+  });
+  private refreshPromise: Promise<void> | null = null;
+  private authFailureHandler: (() => void) | null = null;
 
   get<T>(path: string, params?: Record<string, QueryValue>) {
     return this.request<T>("GET", path, undefined, params);
+  }
+
+  getProtected<T>(path: string, params?: Record<string, QueryValue>) {
+    return this.request<T>("GET", path, undefined, params, { bearer: true });
+  }
+
+  getWithBearer<T>(path: string, params?: Record<string, QueryValue>) {
+    return this.request<T>("GET", path, undefined, params, {
+      bearer: true,
+      waitForAuth: false,
+    });
   }
 
   post<T>(path: string, body?: unknown) {
     return this.request<T>("POST", path, body);
   }
 
+  postProtected<T>(path: string, body?: unknown) {
+    return this.request<T>("POST", path, body, undefined, { bearer: true });
+  }
+
   patch<T>(path: string, body?: unknown) {
     return this.request<T>("PATCH", path, body);
   }
 
+  patchProtected<T>(path: string, body?: unknown) {
+    return this.request<T>("PATCH", path, body, undefined, { bearer: true });
+  }
+
   delete<T>(path: string) {
     return this.request<T>("DELETE", path);
+  }
+
+  deleteProtected<T>(path: string) {
+    return this.request<T>("DELETE", path, undefined, undefined, { bearer: true });
+  }
+
+  setAccessToken(accessToken: string | null) {
+    this.accessToken = accessToken;
+  }
+
+  completeAuthInitialization() {
+    if (this.authInitialized) return;
+    this.authInitialized = true;
+    this.resolveAuthInitialized();
+  }
+
+  setAuthFailureHandler(handler: (() => void) | null) {
+    this.authFailureHandler = handler;
+  }
+
+  async refreshAccessToken() {
+    if (!this.refreshPromise) {
+      this.refreshPromise = this.request<{ accessToken: string }>(
+        "POST",
+        "/auth/refresh",
+        undefined,
+        undefined,
+        {},
+      )
+        .then((response) => {
+          const accessToken = response.data?.accessToken;
+          if (!accessToken) {
+            throw new ApiError(
+              "The API did not return an access token",
+              0,
+              "INVALID_RESPONSE",
+            );
+          }
+          this.setAccessToken(accessToken);
+        })
+        .finally(() => {
+          this.refreshPromise = null;
+        });
+    }
+    await this.refreshPromise;
+  }
+
+  async fetchWithBearer(input: RequestInfo | URL, init: RequestInit = {}) {
+    await this.authInitializedPromise;
+    let tokenUsed = this.accessToken;
+    if (!tokenUsed) {
+      throw new ApiError("Authentication is required", 401, "UNAUTHORIZED");
+    }
+
+    let response = await this.fetchWithToken(input, init, tokenUsed);
+    if (response.status !== 401) return response;
+
+    try {
+      await this.refreshIfCurrent(tokenUsed);
+      tokenUsed = this.accessToken;
+      if (!tokenUsed) throw new ApiError("Authentication is required", 401, "UNAUTHORIZED");
+      response = await this.fetchWithToken(input, init, tokenUsed);
+    } catch (error) {
+      this.expireAuthentication();
+      if (error instanceof ApiError && error.status === 401) return response;
+      throw error;
+    }
+
+    if (response.status === 401) this.expireAuthentication();
+    return response;
   }
 
   private async request<T>(
@@ -60,7 +157,16 @@ class ApiClient {
     path: string,
     body?: unknown,
     params?: Record<string, QueryValue>,
+    options: {
+      bearer?: boolean;
+      retry?: boolean;
+      waitForAuth?: boolean;
+    } = {},
   ): Promise<ApiEnvelope<T>> {
+    if (options.bearer && options.waitForAuth !== false) {
+      await this.authInitializedPromise;
+    }
+
     if (!this.baseUrl) {
       throw new ApiError(
         "NEXT_PUBLIC_API_URL is not configured",
@@ -83,6 +189,14 @@ class ApiClient {
       }
     }
 
+    const tokenUsed = options.bearer ? this.accessToken : null;
+    if (options.bearer && !tokenUsed) {
+      throw new ApiError("Authentication is required", 401, "UNAUTHORIZED");
+    }
+
+    const headers = new Headers();
+    if (body !== undefined) headers.set("Content-Type", "application/json");
+    if (tokenUsed) headers.set("Authorization", `Bearer ${tokenUsed}`);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let response: Response;
@@ -92,7 +206,7 @@ class ApiClient {
         method,
         credentials: "include",
         signal: controller.signal,
-        headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+        headers,
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch (error) {
@@ -119,6 +233,19 @@ class ApiClient {
       );
     }
 
+    if (response.status === 401 && options.bearer && !options.retry && tokenUsed) {
+      try {
+        await this.refreshIfCurrent(tokenUsed);
+        return this.request<T>(method, path, body, params, {
+          ...options,
+          retry: true,
+        });
+      } catch (error) {
+        this.expireAuthentication();
+        if (!(error instanceof ApiError) || error.status !== 401) throw error;
+      }
+    }
+
     if (!response.ok) {
       throw new ApiError(
         payload.error?.message ?? payload.message ?? "The request failed",
@@ -129,6 +256,26 @@ class ApiClient {
     }
 
     return payload;
+  }
+
+  private async refreshIfCurrent(tokenUsed: string) {
+    if (this.accessToken !== tokenUsed) return;
+    await this.refreshAccessToken();
+  }
+
+  private expireAuthentication() {
+    this.setAccessToken(null);
+    this.authFailureHandler?.();
+  }
+
+  private async fetchWithToken(input: RequestInfo | URL, init: RequestInit, token: string) {
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", `Bearer ${token}`);
+    return fetch(input, {
+      ...init,
+      credentials: init.credentials ?? "same-origin",
+      headers,
+    });
   }
 }
 

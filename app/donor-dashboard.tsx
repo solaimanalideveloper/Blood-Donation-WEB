@@ -48,8 +48,8 @@ export function DonorDashboardOverview() {
     setError(null);
     try {
       const [requestsResponse, profileResponse] = await Promise.all([
-        api.get<DonationRequest[]>("/donation-requests", { page: 1, limit: 3 }),
-        api.get<DonorProfileResponse>("/users/me"),
+        api.getProtected<DonationRequest[]>("/donation-requests", { page: 1, limit: 3 }),
+        api.getProtected<DonorProfileResponse>("/users/me"),
       ]);
       if (!requestsResponse.data || !profileResponse.data) {
         throw new Error("The dashboard response was incomplete. Please try again.");

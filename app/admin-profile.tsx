@@ -52,7 +52,7 @@ export function AdminProfilePage() {
       setLoading(true);
       setError(null);
       try {
-        const response = await api.get<AdminProfile>("/users/me");
+        const response = await api.getProtected<AdminProfile>("/users/me");
         if (!response.data) throw new Error("The profile response was empty.");
         if (!active) return;
         const result = response.data;
@@ -78,7 +78,7 @@ export function AdminProfilePage() {
     setSaving(true);
     setError(null);
     try {
-      await api.patch("/users/me", {
+      await api.patchProtected("/users/me", {
         name: name.trim(),
         avatarUrl: avatarUrl.trim() || null,
         bloodGroup: bloodGroup || undefined,

@@ -167,7 +167,7 @@ export function DonationRequestsTable({
     setActionError(null);
     setSavingRequestId(request.id);
     try {
-      const response = await api.patch<{ id: string; status: DonationStatus }>(
+      const response = await api.patchProtected<{ id: string; status: DonationStatus }>(
         `/donation-requests/${request.id}/status`,
         { status: "canceled" },
       );
@@ -196,7 +196,7 @@ export function DonationRequestsTable({
     setActionError(null);
     setSavingRequestId(deletingRequest.id);
     try {
-      await api.delete<void>(`/donation-requests/${deletingRequest.id}`);
+      await api.deleteProtected<void>(`/donation-requests/${deletingRequest.id}`);
       onRequestsChange(requests.filter((request) => request.id !== deletingRequest.id));
       setDeletingRequest(null);
       toast.success("Donation request deleted.");

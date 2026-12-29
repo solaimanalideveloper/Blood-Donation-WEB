@@ -64,7 +64,7 @@ export async function getFundingHistory(params: {
   limit: number;
   status?: FundingStatus;
 }) {
-  const response = await api.get<FundingRecord[]>("/funding", {
+  const response = await api.getProtected<FundingRecord[]>("/funding", {
     ...params,
     sortBy: "createdAt",
     sortOrder: "desc",
@@ -92,7 +92,7 @@ export async function createFundingPledge(input: {
   amount: number;
   currency: "BDT";
 }) {
-  const response = await api.post<FundingPledge>("/funding", input);
+  const response = await api.postProtected<FundingPledge>("/funding", input);
   if (!response.data) {
     throw new Error("The funding pledge response was incomplete.");
   }

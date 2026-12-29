@@ -53,7 +53,7 @@ function UserDetailsContent({ userId }: { userId: string }) {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<UserDetails>(`/users/${userId}`);
+      const response = await api.getProtected<UserDetails>(`/users/${userId}`);
       if (!response.data) throw new Error("The API returned no user details.");
       setUser(response.data);
     } catch (loadError) {

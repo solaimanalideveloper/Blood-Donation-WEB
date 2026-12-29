@@ -60,7 +60,7 @@ function DonationRequestDetails({ id }: { id: string }) {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get<DonationRequest>(`/donation-requests/${id}`);
+      const response = await api.getProtected<DonationRequest>(`/donation-requests/${id}`);
       if (!response.data) {
         throw new Error("The API returned an incomplete donation request.");
       }
@@ -89,7 +89,7 @@ function DonationRequestDetails({ id }: { id: string }) {
     if (!request || isDonating) return;
     setIsDonating(true);
     try {
-      await api.patch(`/donation-requests/${request.id}/status`, { status: "inprogress" });
+      await api.patchProtected(`/donation-requests/${request.id}/status`, { status: "inprogress" });
       setIsDonateOpen(false);
       toast.success("You have accepted this donation request.");
       await loadRequest();

@@ -48,11 +48,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthError(null);
     setAuthCheckFailed(false);
     try {
-      const response = await api.get<User>("/auth/me");
+      api.setAccessToken(null);
+      await api.refreshAccessToken();
+      const response = await api.getWithBearer<User>("/auth/me");
       const currentUser = response.data ?? null;
       setUser(currentUser);
       return currentUser;
     } catch (error) {
+      api.setAccessToken(null);
       setUser(null);
       if (error instanceof ApiError && error.status !== 401 && error.status !== 403) {
         setAuthError(error.message);
@@ -66,19 +69,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null;
     } finally {
       setIsLoading(false);
+      api.completeAuthInitialization();
     }
   }, []);
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const signOut = useCallback(async () => {
-    await api.post<void>("/auth/sign-out");
+  const handleAuthFailure = useCallback(() => {
     setUser(null);
     setAuthError(null);
-    toast.success("Signed out successfully.");
     router.replace("/login");
+  }, [router]);
+
+  useEffect(() => {
+    api.setAuthFailureHandler(handleAuthFailure);
+    void refresh();
+    return () => api.setAuthFailureHandler(null);
+  }, [handleAuthFailure, refresh]);
+
+  const signOut = useCallback(async () => {
+    api.setAccessToken(null);
+    try {
+      await api.post<void>("/auth/sign-out");
+      toast.success("Signed out successfully.");
+    } finally {
+      setUser(null);
+      setAuthError(null);
+      router.replace("/login");
+    }
   }, [router]);
 
   const value = useMemo<AuthState>(

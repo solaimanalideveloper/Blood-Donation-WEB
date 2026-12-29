@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "react-toastify";
+import { api } from "@/lib/api";
 
 const statusOptions = [
   { value: "pending", label: "Pending" },
@@ -46,21 +47,11 @@ export function EditRequestStatusModal({
     setError(null);
 
     try {
-      const res = await fetch(`/api/v1/donation-requests/${requestId}/status`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ status }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.message || "Failed to update status");
-      }
-
-      const result = await res.json();
+      const result = await api.patchProtected<{ id: string; status: string }>(
+        `/donation-requests/${requestId}/status`,
+        { status },
+      );
+      if (!result.data) throw new Error("The updated status response was incomplete.");
       setSuccess(true);
       setOpen(false);
       setStatus(result.data.status);

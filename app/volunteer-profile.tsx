@@ -32,7 +32,7 @@ export function VolunteerProfilePage() {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<VolunteerProfile>("/users/me");
+      const response = await api.getProtected<VolunteerProfile>("/users/me");
       if (!response.data) throw new Error("Your profile was not returned by the server.");
       setProfile(response.data);
       setName(response.data.name ?? "");
@@ -59,7 +59,7 @@ export function VolunteerProfilePage() {
     try {
       const nextName = name.trim();
       const nextAvatarUrl = avatarUrl.trim() || null;
-      await api.patch("/users/me", { name: nextName, avatarUrl: nextAvatarUrl });
+      await api.patchProtected("/users/me", { name: nextName, avatarUrl: nextAvatarUrl });
       await refresh();
       setProfile((current) => current
         ? { ...current, name: nextName, avatarUrl: nextAvatarUrl }

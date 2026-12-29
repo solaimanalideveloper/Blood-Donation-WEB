@@ -48,7 +48,7 @@ export function DonorProfilePage() {
       setLoading(true);
       setError(null);
       try {
-        const response = await api.get<ProfileResponse>("/users/me");
+        const response = await api.getProtected<ProfileResponse>("/users/me");
         if (!response.data) throw new Error("Your profile was not returned by the server.");
         if (active) {
           setProfile(response.data);
@@ -89,7 +89,7 @@ export function DonorProfilePage() {
         eligibility: values.eligibility ?? false,
         lastDonationDate: values.lastDonationDate?.slice(0, 10) || null,
       };
-      await api.patch("/users/me", updates);
+      await api.patchProtected("/users/me", updates);
       setProfile((current) => current ? {
         ...current,
         profile: { ...values, lastDonationDate: updates.lastDonationDate },

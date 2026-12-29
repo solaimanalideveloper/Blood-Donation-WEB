@@ -43,7 +43,7 @@ export function MyDonationRequestsTable() {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<DonationRequest[]>("/donation-requests", {
+      const response = await api.getProtected<DonationRequest[]>("/donation-requests", {
         page,
         limit: pageSize,
         sortBy: "createdAt",

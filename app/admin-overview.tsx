@@ -233,7 +233,7 @@ export function AdminOverview() {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<AdminOverviewData>("/dashboard/admin-overview", { period });
+      const response = await api.getProtected<AdminOverviewData>("/dashboard/admin-overview", { period });
       if (!response.data) throw new Error("The dashboard response was empty.");
       setData(response.data);
     } catch (loadError) {

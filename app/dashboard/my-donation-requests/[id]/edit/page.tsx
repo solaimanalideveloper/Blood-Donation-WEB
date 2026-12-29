@@ -27,7 +27,7 @@ function EditDonationRequest({ id }: { id: string }) {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<DonationRequest>(`/donation-requests/${id}`);
+      const response = await api.getProtected<DonationRequest>(`/donation-requests/${id}`);
       if (!response.data) {
         throw new Error("The donation request response was incomplete. Please try again.");
       }
@@ -59,7 +59,7 @@ function EditDonationRequest({ id }: { id: string }) {
     setSaving(true);
     setError(null);
     try {
-      const response = await api.patch<DonationRequest>(`/donation-requests/${id}`, {
+      const response = await api.patchProtected<DonationRequest>(`/donation-requests/${id}`, {
         ...values,
         units: Number(values.units),
       });

@@ -154,7 +154,7 @@ export function AdminRequestsPage() {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<AdminRequest[]>("/donation-requests", {
+      const response = await api.getProtected<AdminRequest[]>("/donation-requests", {
         page,
         limit: pageSize,
         search: filters.search || undefined,
@@ -177,7 +177,7 @@ export function AdminRequestsPage() {
   const loadStats = useCallback(async () => {
     setStatsError(null);
     try {
-      const response = await api.get<AdminStats>("/dashboard/stats");
+      const response = await api.getProtected<AdminStats>("/dashboard/stats");
       if (!response.data) throw new Error("The dashboard statistics response was empty.");
       setStats(response.data);
     } catch (loadError) {
@@ -215,14 +215,14 @@ export function AdminRequestsPage() {
     setConfirming(true);
     try {
       if (action.type === "delete") {
-        await api.delete(`/donation-requests/${request.id}`);
+        await api.deleteProtected(`/donation-requests/${request.id}`);
         toast.success("Donation request deleted.");
         setConfirmation(null);
         if (requests.length === 1 && page > 1) setPage((value) => value - 1);
         else await loadRequests();
         await loadStats();
       } else {
-        await api.patch(`/donation-requests/${request.id}/status`, { status: action.status });
+        await api.patchProtected(`/donation-requests/${request.id}/status`, { status: action.status });
         toast.success(`Request status changed to ${statusLabel[action.status]}.`);
         setConfirmation(null);
         await loadRequests();
@@ -260,7 +260,7 @@ export function AdminRequestsPage() {
     updates.units = Number(form.get("units"));
     setSaving(true);
     try {
-      await api.patch(`/donation-requests/${editing.id}`, updates);
+      await api.patchProtected(`/donation-requests/${editing.id}`, updates);
       toast.success("Donation request updated.");
       setEditing(null);
       await loadRequests();

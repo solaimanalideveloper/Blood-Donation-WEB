@@ -261,8 +261,8 @@ export function VolunteerDashboard() {
     setRequestsError(null);
     try {
       const [overviewResult, requestsResult] = await Promise.allSettled([
-        api.get<VolunteerOverview>("/dashboard/volunteer-overview", { period }),
-        api.get<DonationRequest[]>("/donation-requests", {
+        api.getProtected<VolunteerOverview>("/dashboard/volunteer-overview", { period }),
+        api.getProtected<DonationRequest[]>("/donation-requests", {
           page: 1,
           limit: 5,
           sortBy: "createdAt",
@@ -483,7 +483,7 @@ export function VolunteerAllRequests() {
     setError(null);
     let isCorrectingPage = false;
     try {
-      const response = await api.get<DonationRequest[]>("/donation-requests", {
+      const response = await api.getProtected<DonationRequest[]>("/donation-requests", {
         page,
         limit: 12,
         status: status === "all" ? undefined : status,
@@ -541,7 +541,7 @@ export function VolunteerAllRequests() {
     setSavingId(request.id);
     setError(null);
     try {
-      await api.patch(`/donation-requests/${request.id}/status`, { status: nextStatus });
+      await api.patchProtected(`/donation-requests/${request.id}/status`, { status: nextStatus });
       await loadRequests();
     } catch (updateError) {
       if (updateError instanceof ApiError && updateError.status === 409) {

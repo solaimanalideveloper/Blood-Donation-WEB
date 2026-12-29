@@ -27,7 +27,7 @@ export function DeleteRequestModal({
     setDeleteError(null);
 
     try {
-      await api.delete<void>(`/donation-requests/${requestId}`);
+      await api.deleteProtected<void>(`/donation-requests/${requestId}`);
       onDeleteConfirmed();
     } catch (error) {
       setDeleteError(

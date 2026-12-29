@@ -93,7 +93,7 @@ export function AdminDonationRequestsPage() {
       setDonorProfileLoadError(null);
       setDonorProfileError(null);
       try {
-        const response = await api.get<AdminDonorProfile>("/users/me/donor-profile");
+        const response = await api.getProtected<AdminDonorProfile>("/users/me/donor-profile");
         if (!response.data) throw new Error("The donor profile response was empty.");
         if (active) {
           setDonorProfile(response.data);
@@ -123,7 +123,7 @@ export function AdminDonationRequestsPage() {
     setHospitalsLoading(true);
     setHospitalListError(null);
     const timer = window.setTimeout(() => {
-      api.get<SearchableOption[]>("/hospitals", {
+      api.getProtected<SearchableOption[]>("/hospitals", {
         status: "approved",
         search: hospitalSearch.trim() || undefined,
         page: 1,
@@ -156,7 +156,7 @@ export function AdminDonationRequestsPage() {
     setRequestSaving(true);
     setRequestError(null);
     try {
-      const response = await api.post<{ id: string; status: DonationStatus }>(
+      const response = await api.postProtected<{ id: string; status: DonationStatus }>(
         "/donation-requests",
         { ...requestValues, units: Number(requestValues.units) },
       );
@@ -175,7 +175,7 @@ export function AdminDonationRequestsPage() {
     setDonorProfileSaving(true);
     setDonorProfileError(null);
     try {
-      const response = await api.patch<AdminDonorProfile>(
+      const response = await api.patchProtected<AdminDonorProfile>(
         "/users/me/donor-profile",
         donorProfile,
       );
@@ -202,7 +202,7 @@ export function AdminDonationRequestsPage() {
       if (Number.isNaN(date.getTime()) || date <= new Date()) {
         throw new Error("Choose a future donation appointment time.");
       }
-      await api.post("/appointments", {
+      await api.postProtected("/appointments", {
         hospitalId: selectedHospital.id,
         slotTime: date.toISOString(),
       });

@@ -5,7 +5,7 @@
 ## System context
 
 - Frontend: Next.js 15 App Router, React 19, TypeScript, Tailwind CSS।
-- Backend: Express 5 + TypeScript + MongoDB + Better Auth session + Zod + RBAC।
+- Backend: Express 5 + TypeScript + MongoDB + Better Auth sessions/JWT Bearer auth + Zod + RBAC।
 - Roles: `admin`, `donor`, `recipient`, `hospital`, `volunteer`; public registration roles backend schema-তে সীমিত।
 - API calls `lib/api.ts` দিয়ে `NEXT_PUBLIC_API_URL` + `/api/v1`-এ cookie credentials-সহ যায়।
 - Gemini UI `app/api/chat/route.ts` ব্যবহার করে; সেটি Express chatbot endpoint-এর সমান নয়।
@@ -34,6 +34,7 @@
 ## Project update log
 
 - 2026-12-30 — যেকোনো পরবর্তী project change-এর সংক্ষিপ্ত dated record রাখার নিয়ম যোগ করা হয়েছে; README-তে বিস্তারিত বর্তমান project documentation রাখার নির্দেশ স্পষ্ট করা হয়েছে।
+- 2026-12-30 — Backend auth documentation হালনাগাদ: web-এর cookie session flow অপরিবর্তিত, API sign-up/sign-in থেকে JWT Bearer token-ও দেয়। Backend `npm test` (44 pass), typecheck ও build pass; frontend code অপরিবর্তিত।
 
 ## Role-specific UI
 
@@ -65,6 +66,6 @@ UI change-এ browser viewport interaction বা screenshot দিয়ে visual
 ## Known project constraints
 
 - `middleware.ts`/React Query integration নেই; server API authentication-ই actual security boundary।
-- Auth Better Auth session cookie-ভিত্তিক; আলাদা JWT verification বর্তমানে API-তে নেই।
+- Web auth Better Auth session cookie-ভিত্তিক; API Better Auth session cookie এবং JWT Bearer token দুটোই সমর্থন করে।
 - Production URLs, real Stripe/Gemini setup, all-route reload এবং full E2E QA verified নয়।
 - README-এর limitation/placeholder গুলো যাচাই ছাড়া “complete” হিসেবে মুছবেন না।

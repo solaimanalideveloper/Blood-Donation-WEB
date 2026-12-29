@@ -59,9 +59,9 @@ function HospitalAdmin() {
   const load = useCallback(async () => {
     try {
       const [pending, duplicateResponse, reportResponse] = await Promise.all([
-        api.get<Hospital[]>("/hospitals", { status: "pending", page: 1, limit: 50 }),
-        api.get<DuplicateGroup[]>("/hospitals/admin/duplicates"),
-        api.get<Report[]>("/hospitals/admin/reports"),
+        api.getProtected<Hospital[]>("/hospitals", { status: "pending", page: 1, limit: 50 }),
+        api.getProtected<DuplicateGroup[]>("/hospitals/admin/duplicates"),
+        api.getProtected<Report[]>("/hospitals/admin/reports"),
       ]);
       setHospitals(pending.data ?? []);
       setDuplicates(duplicateResponse.data ?? []);
@@ -78,10 +78,10 @@ function HospitalAdmin() {
     setConfirming(true);
     try {
       if (pendingAction.action === "delete") {
-        await api.delete(`/hospitals/${pendingAction.hospital.id}`);
+        await api.deleteProtected(`/hospitals/${pendingAction.hospital.id}`);
         toast.success("Hospital deleted.");
       } else {
-        await api.patch(`/hospitals/${pendingAction.hospital.id}/status`, {
+        await api.patchProtected(`/hospitals/${pendingAction.hospital.id}/status`, {
           status: pendingAction.action,
         });
         toast.success(`Hospital ${pendingAction.action}.`);
@@ -100,7 +100,7 @@ function HospitalAdmin() {
     if (!editingHospital || !hospitalName.trim()) return;
     setSaving(true);
     try {
-      await api.patch(`/hospitals/${editingHospital.id}`, { name: hospitalName.trim() });
+      await api.patchProtected(`/hospitals/${editingHospital.id}`, { name: hospitalName.trim() });
       toast.success("Hospital updated.");
       setEditingHospital(null);
       await load();

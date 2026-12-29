@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { mock, test } from "node:test";
 
 let createInteraction;
@@ -28,13 +29,14 @@ mock.module("@google/genai", {
 
 const { POST } = await import("./route.ts");
 
-function makeRequest(body, { contentType = "application/json" } = {}) {
+function makeRequest(body, { contentType = "application/json", headers = {} } = {}) {
   requestNumber += 1;
   return new Request("http://localhost/api/chat", {
     method: "POST",
     headers: {
       "Content-Type": contentType,
       "x-real-ip": `192.0.2.${requestNumber}`,
+      ...headers,
     },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
@@ -190,4 +192,53 @@ test("rejects malformed chatbot request payloads before calling Gemini", async (
 
   assert.equal(response.status, 400);
   assert.match((await response.json()).error, /valid message/i);
+});
+
+test("chat auth forwards a valid Bearer header and does not rely on the session cookie", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalRequireAuth = process.env.CHATBOT_REQUIRE_AUTH;
+  const originalApiUrl = process.env.NEXT_PUBLIC_API_URL;
+  const accessTokenFixture = randomBytes(32).toString("base64url");
+  const cookieFixture = randomBytes(32).toString("base64url");
+  const sessionCookie = `blood-donation.session_token=${cookieFixture}`;
+  let forwardedHeaders = null;
+  setConfiguredKey();
+  process.env.CHATBOT_REQUIRE_AUTH = "true";
+  process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000";
+  createInteraction = async () => ({ output_text: "Authenticated reply." });
+  globalThis.fetch = async (_input, init) => {
+    forwardedHeaders = new Headers(init.headers);
+    return Response.json({ data: { id: "user-1" } });
+  };
+
+  try {
+    const cookieOnlyResponse = await POST(
+      makeRequest(
+        { messages: [{ role: "user", content: "Hello" }] },
+        { headers: { cookie: sessionCookie } },
+      ),
+    );
+    assert.equal(cookieOnlyResponse.status, 401);
+
+    const bearerResponse = await POST(
+      makeRequest(
+        { messages: [{ role: "user", content: "Hello" }] },
+        {
+          headers: {
+            authorization: `Bearer ${accessTokenFixture}`,
+            cookie: sessionCookie,
+          },
+        },
+      ),
+    );
+    assert.equal(bearerResponse.status, 200);
+    assert.equal(forwardedHeaders?.get("authorization"), `Bearer ${accessTokenFixture}`);
+    assert.equal(forwardedHeaders?.get("cookie"), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalRequireAuth === undefined) delete process.env.CHATBOT_REQUIRE_AUTH;
+    else process.env.CHATBOT_REQUIRE_AUTH = originalRequireAuth;
+    if (originalApiUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = originalApiUrl;
+  }
 });

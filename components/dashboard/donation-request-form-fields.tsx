@@ -49,7 +49,7 @@ export function DonationRequestFormFields({
     }
 
     const timeout = window.setTimeout(() => {
-      api.get<SearchableOption[]>("/hospitals", {
+      api.getProtected<SearchableOption[]>("/hospitals", {
         status: "approved",
         includeImported: true,
         divisionId: division.id,

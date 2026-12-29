@@ -7,7 +7,7 @@ LifeDrop donor, blood requester, volunteer, hospital ও admin-কে blood-dona
 | Project | কাজ |
 |---|---|
 | `Blood-Donation-WEB/` | Next.js App Router UI, forms, dashboards, API client, Gemini chatbot server route |
-| `Blood-Donation-API/` | Express REST API, MongoDB, Better Auth session, RBAC, validation, Stripe/webhook, domain rules |
+| `Blood-Donation-API/` | Express REST API, MongoDB, Better Auth sessions plus JWT Bearer auth, RBAC, validation, Stripe/webhook, domain rules |
 
 Frontend-এর `lib/api.ts` `NEXT_PUBLIC_API_URL`-কে base URL করে `/api/v1` endpoint-এ `credentials: "include"` পাঠায়। User role, account status, data ownership এবং payment state-এর authority backend; frontend role guard কেবল UI/navigation control।
 
@@ -86,6 +86,7 @@ Dashboard uses responsive sidebar/profile menu. `/donation-requests/[id]` privat
 API origin `NEXT_PUBLIC_API_URL`; route prefix `/api/v1`। API modules:
 
 - Auth/users: Better Auth sign-up/sign-in/sign-out/session; self profile; admin user and donor-profile management।
+- API sign-up/sign-in response-এ ১৫ মিনিটের HS256 `data.accessToken` দেয়। Web app protected API calls-এর আগে cookie-backed `POST /auth/refresh` করে; shared API helper Bearer JWT পাঠায় এবং 401 হলে একবার refresh করে retry করে।
 - Donor: public-safe donor search and donor directory।
 - Donation: request create/list/detail/edit/delete/status, donor acceptance, donation records, inventory eligibility।
 - Hospital/inventory/appointments: hospital submission/moderation, hospital stock changes, appointment booking/status।
@@ -163,7 +164,7 @@ npm start
 
 - Local verification: frontend 23 tests, typecheck ও production build pass; backend validation/contract হিসেবে sibling API README-এর test section দেখুন।
 - Full browser E2E, সব protected route reload, 375/768/1280 viewport QA এবং production smoke test deployment-এর আগে করতে হবে।
-- Assignment JWT verification explicitly চায়; backend বর্তমানে Better Auth cookie session ব্যবহার করে, আলাদা JWT verification configured নয়।
+- Web-এর protected REST calls এবং chat auth check Bearer JWT পাঠায়। Backend required-auth route-এ JWT বাধ্যতামূলক; optional-auth routes এবং refresh/sign-out-এ cookie support থাকে।
 - Next.js `middleware.ts` নেই; client `ProtectedRoute` আছে, আর API auth-ই permission-এর security boundary।
 - Contact form আছে, কিন্তু Contact section-এ real support phone number এখনো দেওয়া নেই।
 - Public signed-in navbar-এ dashboard/sign-out আছে; assignment-এর funding shortcut/avatar dropdown সেখানে পুরোপুরি নেই (dashboard topbar-এ profile menu আছে)।

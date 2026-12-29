@@ -45,7 +45,7 @@ function ContactManagement() {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const response = await api.get<ContactMessage[]>("/contact", {
+      const response = await api.getProtected<ContactMessage[]>("/contact", {
         page,
         limit: 10,
         status: statusFilter === "all" ? undefined : statusFilter,
@@ -73,7 +73,7 @@ function ContactManagement() {
   const updateStatus = async (item: ContactMessage, status: ContactStatus) => {
     setUpdatingId(item.id);
     try {
-      await api.patch(`/contact/${item.id}/status`, { status });
+      await api.patchProtected(`/contact/${item.id}/status`, { status });
       toast.success(`Message marked ${STATUS_LABELS[status].toLowerCase()}.`);
       setSelected((current) => current?.id === item.id ? { ...current, status } : current);
       await loadMessages();

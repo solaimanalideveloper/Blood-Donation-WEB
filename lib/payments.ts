@@ -25,7 +25,7 @@ export interface PaymentStatusResponse {
 }
 
 export async function createCheckoutSession(fundingId: string) {
-  const response = await api.post<CheckoutSession>("/payments/checkout", { fundingId });
+  const response = await api.postProtected<CheckoutSession>("/payments/checkout", { fundingId });
   if (!response.data?.url || !response.data.sessionId) {
     throw new Error("The checkout response was incomplete.");
   }
@@ -33,7 +33,7 @@ export async function createCheckoutSession(fundingId: string) {
 }
 
 export async function getPaymentStatus(sessionId: string) {
-  const response = await api.get<PaymentStatusResponse>(
+  const response = await api.getProtected<PaymentStatusResponse>(
     `/payments/${encodeURIComponent(sessionId)}`,
   );
   if (!response.data) {

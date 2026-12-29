@@ -14,6 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { api } from "@/lib/api";
 
 interface ChatbotMessage {
   id: string;
@@ -87,7 +88,7 @@ export function Chatbot() {
     ].slice(-12);
 
     try {
-      const response = await fetch("/api/chat", {
+      const response = await api.fetchWithBearer("/api/chat", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },

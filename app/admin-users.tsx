@@ -97,17 +97,17 @@ export function AdminUsersPage() {
     try {
       const [listResponse, totalResponse, activeResponse, blockedResponse, adminResponse] =
         await Promise.all([
-          api.get<ManagedUser[]>("/users", {
+          api.getProtected<ManagedUser[]>("/users", {
             page,
             limit: pageSize,
             ...(status === "all" ? {} : { status }),
             ...(role === "all" ? {} : { role }),
             ...(search ? { search } : {}),
           }),
-          api.get<ManagedUser[]>("/users", { page: 1, limit: 1 }),
-          api.get<ManagedUser[]>("/users", { page: 1, limit: 1, status: "active" }),
-          api.get<ManagedUser[]>("/users", { page: 1, limit: 1, status: "blocked" }),
-          api.get<ManagedUser[]>("/users", { page: 1, limit: 1, role: "admin" }),
+          api.getProtected<ManagedUser[]>("/users", { page: 1, limit: 1 }),
+          api.getProtected<ManagedUser[]>("/users", { page: 1, limit: 1, status: "active" }),
+          api.getProtected<ManagedUser[]>("/users", { page: 1, limit: 1, status: "blocked" }),
+          api.getProtected<ManagedUser[]>("/users", { page: 1, limit: 1, role: "admin" }),
         ]);
 
       if (!Array.isArray(listResponse.data)) {
@@ -166,7 +166,7 @@ export function AdminUsersPage() {
 
     setUpdating(true);
     try {
-      await api.patch(`/users/${target.id}`, updates);
+      await api.patchProtected(`/users/${target.id}`, updates);
       toast.success("User updated successfully.");
       setPendingAction(null);
       await loadUsers();
