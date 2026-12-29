@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { SearchableDropdown } from "@/components/ui/searchable-dropdown";
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { useAuth } from "@/hooks/useAuth";
 import { api, type ApiMeta } from "@/lib/api";
 import { bangladeshDistricts, bangladeshUpazilas } from "@/lib/bangladesh-location";
 
@@ -27,6 +29,7 @@ const EMPTY_FILTERS: DonorFilters = {
 };
 
 export function SearchDonorsPage() {
+  const { isAuthenticated } = useAuth();
   const [filters, setFilters] = useState<DonorFilters>(EMPTY_FILTERS);
   const [donors, setDonors] = useState<Donor[]>([]);
   const [meta, setMeta] = useState<ApiMeta | null>(null);
@@ -77,9 +80,8 @@ export function SearchDonorsPage() {
     void search();
   };
 
-  return (
-    <main className="min-h-screen bg-white/90 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
+  const content = (
+    <div className="mx-auto max-w-7xl">
         <p className="text-sm font-semibold uppercase tracking-wide text-crimson-700">Find a match</p>
         <h1 className="mt-2 text-3xl font-bold text-slate-900">Search Blood Donors</h1>
         <p className="mt-2 text-slate-600">
@@ -222,7 +224,14 @@ export function SearchDonorsPage() {
             </>
           )}
         </section>
-      </div>
+    </div>
+  );
+
+  return isAuthenticated ? (
+    <DashboardLayout title="Find Donors">{content}</DashboardLayout>
+  ) : (
+    <main className="min-h-screen bg-white/90 px-4 py-10 sm:px-6 lg:px-8">
+      {content}
     </main>
   );
 }

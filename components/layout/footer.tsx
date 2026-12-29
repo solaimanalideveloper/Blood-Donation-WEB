@@ -18,7 +18,9 @@ export function Footer() {
   const hidePublicFooter =
     pathname === "/login" ||
     pathname === "/register" ||
-    pathname.startsWith("/dashboard");
+    pathname.startsWith("/dashboard") ||
+    (pathname === "/search-donors" && isAuthenticated) ||
+    (pathname === "/donation-requests" && isAuthenticated);
 
   if (hidePublicFooter) {
     return null;

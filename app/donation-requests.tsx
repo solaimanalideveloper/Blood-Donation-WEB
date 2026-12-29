@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -11,7 +12,7 @@ interface DonationRequest {
   district: string;
   upazila: string;
   units: number;
-  status: "pending";
+  status: "pending" | "inprogress";
   createdAt: string;
 }
 
@@ -37,14 +38,12 @@ export function DonationRequestsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.get<DonationRequest[]>("/donation-requests", {
-        status: "pending",
+      const response = await api.get<DonationRequest[]>("/donation-requests/fundable", {
         bloodGroup: nextFilters.bloodGroup || undefined,
         district: nextFilters.district.trim() || undefined,
         upazila: nextFilters.upazila.trim() || undefined,
         page: nextPage,
         limit: 12,
-        sortBy: "createdAt",
         sortOrder: "desc",
       });
       if (!response.data || !response.meta) {
@@ -71,21 +70,22 @@ export function DonationRequestsPage() {
     void loadRequests(filters);
   };
 
-  return (
-    <main className="min-h-screen bg-white/90 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
+  const content = (
+    <div className="mx-auto max-w-7xl">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide text-crimson-700">Community needs</p>
             <h1 className="mt-2 text-3xl font-bold text-slate-900">Blood Donation Requests</h1>
-            <p className="mt-2 text-slate-600">Browse active requests for blood donations near you.</p>
+            <p className="mt-2 text-slate-600">Browse pending and in-progress requests you can support.</p>
           </div>
-          <Link
-            href={isAuthenticated ? "/dashboard" : "/login"}
-            className="rounded-md bg-crimson-600 px-4 py-2.5 font-medium text-white hover:bg-crimson-700"
-          >
-            {isAuthenticated ? "Open dashboard" : "Sign in to help"}
-          </Link>
+          {!isAuthenticated && (
+            <Link
+              href={isAuthenticated ? "/dashboard" : "/login"}
+              className="rounded-md bg-crimson-600 px-4 py-2.5 font-medium text-white hover:bg-crimson-700"
+            >
+              {isAuthenticated ? "Open dashboard" : "Sign in to help"}
+            </Link>
+          )}
         </div>
 
         <form
@@ -133,7 +133,7 @@ export function DonationRequestsPage() {
         </form>
 
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-800">Pending requests</h2>
+          <h2 className="text-lg font-semibold text-slate-800">Active requests</h2>
           {!isLoading && !error && <span className="text-sm text-slate-500">{total} found</span>}
         </div>
 
@@ -155,7 +155,7 @@ export function DonationRequestsPage() {
           </div>
         ) : requests.length === 0 ? (
           <p className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-slate-600">
-            No pending donation requests match your filters.
+            No active donation requests match your filters.
           </p>
         ) : (
           <>
@@ -170,8 +170,12 @@ export function DonationRequestsPage() {
                     <span className="rounded-full bg-crimson-50 px-3 py-1 text-lg font-bold text-crimson-700">
                       {request.bloodGroup}
                     </span>
-                    <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-                      Pending
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      request.status === "inprogress"
+                        ? "bg-blue-50 text-blue-800"
+                        : "bg-amber-50 text-amber-800"
+                    }`}>
+                      {request.status === "inprogress" ? "In progress" : "Pending"}
                     </span>
                   </div>
                   <p className="mt-4 font-medium text-slate-800">
@@ -205,7 +209,14 @@ export function DonationRequestsPage() {
             )}
           </>
         )}
-      </div>
+    </div>
+  );
+
+  return isAuthenticated ? (
+    <DashboardLayout title="Donation Requests">{content}</DashboardLayout>
+  ) : (
+    <main className="min-h-screen bg-white/90 px-4 py-10 sm:px-6 lg:px-8">
+      {content}
     </main>
   );
 }

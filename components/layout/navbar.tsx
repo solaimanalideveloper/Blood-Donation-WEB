@@ -15,6 +15,8 @@ export function Navbar() {
     pathname === "/login" ||
     pathname === "/register" ||
     pathname.startsWith("/dashboard") ||
+    (pathname === "/search-donors" && isAuthenticated) ||
+    (pathname === "/donation-requests" && isAuthenticated) ||
     pathname.startsWith("/donation-requests/");
 
   if (hidePublicNavbar) {

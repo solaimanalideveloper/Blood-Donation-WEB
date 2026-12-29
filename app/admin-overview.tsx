@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   ArrowRight,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
   CircleDollarSign,
   Droplet,
+  LoaderCircle,
   MapPin,
   UsersRound,
 } from "lucide-react";
@@ -15,6 +17,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError, api } from "@/lib/api";
+import { getFundingHistory, type FundingRecord } from "@/lib/funding";
 
 type Period = "daily" | "weekly" | "monthly";
 type RequestStatus = "pending" | "inprogress" | "done" | "canceled";
@@ -53,6 +56,111 @@ const statusClasses: Record<RequestStatus, string> = {
   done: "bg-emerald-50 text-emerald-800",
   canceled: "bg-slate-100 text-slate-600",
 };
+
+function RecentAdminFunding() {
+  const [records, setRecords] = useState<FundingRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+
+  const loadFunding = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await getFundingHistory({ page: 1, limit: 5 });
+      setRecords(result.records);
+    } catch (loadError) {
+      setError(
+        loadError instanceof ApiError || loadError instanceof Error
+          ? loadError.message
+          : "Unable to load recent funding.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadFunding();
+  }, [loadFunding, retryKey]);
+
+  return (
+    <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(23,43,67,0.035)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-[#E54855]/[0.09] text-[#C43643]">
+            <CircleDollarSign className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h3 className="font-bold text-[#172B43]">Recent donor payments</h3>
+            <p className="mt-1 text-xs text-slate-500">Payer, request recipient/contact, and Stripe status</p>
+          </div>
+        </div>
+        <Link
+          href="/dashboard/admin/funding"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-[#C43643] hover:text-[#9f2733]"
+        >
+          View all
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
+      {loading ? (
+        <div className="space-y-3 p-5" aria-label="Loading recent payments" aria-busy="true">
+          {[0, 1, 2].map((item) => <div key={item} className="h-12 animate-pulse rounded-lg bg-slate-100" />)}
+          <LoaderCircle className="sr-only animate-spin" aria-hidden="true" />
+        </div>
+      ) : error ? (
+        <div className="m-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4" role="alert">
+          <AlertCircle className="mt-0.5 size-5 shrink-0 text-red-600" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-sm text-red-800">{error}</p>
+          <button type="button" onClick={() => setRetryKey((key) => key + 1)} className="text-sm font-semibold text-red-800 underline">
+            Retry
+          </button>
+        </div>
+      ) : records.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-slate-500">No donor funding records yet.</p>
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {records.map((record) => (
+            <div key={record.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[#172B43]">{record.payer?.name || "Payer"}</p>
+                <p className="truncate text-xs text-slate-500">{record.payer?.email || `Account #${record.payerId.slice(-6)}`}</p>
+                <p className="mt-1 truncate text-xs text-slate-600">
+                  Supports: {record.recipient?.name || "Recipient not specified"}
+                  {record.recipient?.email ? ` · ${record.recipient.email}` : ""}
+                  {record.recipient?.phone ? ` · ${record.recipient.phone}` : ""}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {record.request
+                    ? `${record.request.bloodGroup} · ${record.request.upazila}, ${record.request.district}`
+                    : `Request #${record.requestId.slice(-6)}`}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="font-semibold text-[#172B43]">
+                  {new Intl.NumberFormat("en", {
+                    style: "currency",
+                    currency: record.currency,
+                  }).format(record.amount)}
+                </span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  record.status === "paid"
+                    ? "bg-emerald-50 text-emerald-800"
+                    : record.status === "failed"
+                      ? "bg-red-50 text-red-700"
+                      : "bg-amber-50 text-amber-800"
+                }`}>
+                  {record.payment?.status ?? "Not started"}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
 
 function dateLabel(value: string, period: Period) {
   const date = new Date(value);
@@ -250,6 +358,7 @@ export function AdminOverview() {
             </div>
           </>
         ) : null}
+        <RecentAdminFunding />
       </DashboardLayout>
     </ProtectedRoute>
   );

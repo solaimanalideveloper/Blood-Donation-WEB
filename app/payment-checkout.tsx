@@ -1,208 +1,84 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useAuth } from "../hooks/useAuth";
-import { useRouter } from "next/navigation";
-import { AnimateOnScroll } from "@/components/ui/animate-on-scroll";
-import { SectionTitle } from "@/components/ui/section-title";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { toast } from "react-toastify";
+import { useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { AlertCircle, LoaderCircle } from "lucide-react";
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { createCheckoutSession } from "@/lib/payments";
 
 export function PaymentCheckoutPage() {
-  const { isAuthenticated, user, role } = useAuth();
-  const router = useRouter();
-
-  // Check if user can create checkout (donor, recipient, hospital, admin)
-  if (!isAuthenticated || !(role === "donor" || role === "recipient" || role === "hospital" || role === "admin")) {
-    router.replace("/login");
-    return null;
-  }
-
-  const [fundingId, setFundingId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("BDT");
+  const searchParams = useSearchParams();
+  const fundingId = searchParams.get("fundingId") ?? "";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-  const [sessionId, setSessionId] = useState("");
 
-  useEffect(() => {
-    // Parse fundingId from URL if provided
-    const urlParams = new URLSearchParams(window.location.search);
-    const fundingIdFromUrl = urlParams.get("fundingId");
-    if (fundingIdFromUrl) {
-      setFundingId(fundingIdFromUrl);
-    }
-  }, []);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!fundingId || loading) return;
 
-  const onSubmit = async () => {
     setError(null);
     setLoading(true);
-
     try {
-      const res = await fetch("/api/v1/payment/checkout", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fundingId,
-          amount: Number(amount),
-          currency,
-        }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.message || "Failed to create checkout session");
-      }
-
-      const result = await res.json();
-      // Type assertion for the result
-      const data = result as { data: { sessionId: string } };
-      setSessionId(data.data.sessionId);
-      setSuccess(true);
-      toast.success("Checkout session created. Payment is not yet confirmed.");
-
-      // Navigate to status page
-      setTimeout(() => {
-        setSuccess(false);
-        router.replace(`/payment-status?session_id=${data.data.sessionId}`);
-      }, 1000);
-    } catch (err: any) {
-      const message = err.message || "Failed to create checkout session. Please try again.";
-      setError(message);
-      toast.error(message);
+      const session = await createCheckoutSession(fundingId);
+      window.location.assign(session.url);
+    } catch (checkoutError) {
+      setError(
+        checkoutError instanceof Error ? checkoutError.message : "Unable to start checkout.",
+      );
       setLoading(false);
     }
   };
 
-  if (loading) {
-    return <div className="min-h-screen p-8">Creating checkout session...</div>;
-  }
-
-  if (error && !success) {
-    return (
-      <div className="min-h-screen bg-crimson-50 rounded-xl p-6 border border-border/50">
-        <p className="text-crimson-600 text-sm">
-          <svg className="w-5 h-5 mr-2 inline-block align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="15" y1="9" x2="9" y2="15"></line>
-            <line x1="9" y1="9" x2="15" y2="15"></line>
-          </svg>
-          Error: {error}
-        </p>
-        <a href="/funding-history" className="text-crimson-600 hover:text-crimson-500 transition-colors">
-          Back to Funding History
-        </a>
-      </div>
-    );
-  }
-
-  if (success) {
-    return (
-      <div className="min-h-screen bg-crimson-100 rounded-xl p-8 mb-8">
-        <p className="text-crimson-600">
-          <svg className="w-5 h-5 mr-2 inline-block align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="18" y1="6" x2="6" y2="6"></line>
-            <line x1="18" y1="18" x2="6" y2="18"></line>
-          </svg>
-          Checkout session created successfully!
-        </p>
-        <p className="mt-4">
-          You are being redirected to the payment gateway...
-        </p>
-        <p className="mt-4">
-          <a href={`/payment-status?session_id=${sessionId}`} className="text-crimson-600 hover:text-crimson-500 transition-colors">
-            View Payment Status
-          </a>
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <section className="py-8 bg-white/90 backdrop-blur-md">
-      <AnimateOnScroll>
-        <SectionTitle title="Make a Funding Contribution" description="Donate to support blood donation" />
-      </AnimateOnScroll>
+    <ProtectedRoute allowedRoles={["donor", "recipient", "hospital", "admin"]}>
+      <DashboardLayout title="Checkout">
+        <section className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <p className="text-sm font-semibold text-[#C43643]">Secure payment</p>
+          <h2 className="mt-1 text-2xl font-bold text-[#172B43]">Continue to Stripe Checkout</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            The amount and currency are loaded and validated from your funding record by the server.
+          </p>
 
-      <div className="max-w-md mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-crimson-50 rounded-xl border border-border/50 p-6 sm:p-8">
-          <h2 className="text-2xl font-bold crimson-600 mb-6">Make a Funding Contribution</h2>
-
-          {error && !success && (
-            <p className="text-crimson-600 text-sm mb-4">
-              <svg className="w-5 h-5 mr-2 inline-block align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="15" y1="9" x2="9" y2="15"></line>
-                <line x1="9" y1="9" x2="15" y2="15"></line>
-              </svg>
-              {error}
-            </p>
-          )}
-
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Funding ID</label>
-              <Input
+          <form onSubmit={submit} className="mt-6 space-y-5">
+            <label className="block text-sm font-semibold text-[#172B43]">
+              Funding record
+              <input
+                readOnly
                 value={fundingId}
-                onChange={(e) => setFundingId(e.target.value)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                placeholder="Funding ID"
-                disabled={true}
+                placeholder="Open Checkout from a pledged funding record"
+                className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 font-mono text-sm font-normal text-slate-600"
               />
-              <span className="text-sm text-slate-500">Enter the Funding ID you want to support</span>
-            </div>
+            </label>
 
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Amount</label>
-              <Input
-                type="number"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-                min="1"
-                placeholder="Contribution amount"
-              />
-              <span className="text-sm text-slate-500">BDT (Bangladeshi Taka)</span>
-            </div>
+            {error && (
+              <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <p>{error}</p>
+              </div>
+            )}
 
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Currency</label>
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus-ring-offset-2"
-              >
-                <option value="BDT">BDT (Bangladeshi Taka)</option>
-                <option value="USD">USD (US Dollar)</option>
-              </select>
-            </div>
+            {!fundingId && (
+              <p className="text-sm text-slate-600">
+                Choose Checkout on a pledged item in{" "}
+                <Link href="/dashboard/funding" className="font-semibold text-[#C43643] underline">
+                  funding history
+                </Link>.
+              </p>
+            )}
 
-            <div>
-              <Button
-                type="submit"
-                disabled={!fundingId || !amount}
-                className="w-full py-3 px-4 bg-crimson-600 text-white font-medium rounded-md hover:bg-crimson-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-500 focus-visible:ring-offset-2"
-              >
-                {success ? "Created" : "Create Checkout Session"}
-              </Button>
-            </div>
+            <button
+              type="submit"
+              disabled={!fundingId || loading}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#E54855] px-4 font-bold text-white transition hover:bg-[#C43643] disabled:cursor-not-allowed disabled:bg-slate-300"
+            >
+              {loading && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+              {loading ? "Opening Stripe Checkout..." : "Continue to Stripe Checkout"}
+            </button>
           </form>
-
-          {/* Important notice */}
-          <div className="mt-6 p-4 bg-crimson-50 rounded border border-border/50 text-crimson-600 text-sm">
-            <p className="mb-0">
-              <strong>Important:</strong> This creates a Stripe checkout session for verification.
-              The payment is not confirmed until the backend webhook event is received.
-              Do not consider the payment verified until you see "Payment Confirmed" status.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
+        </section>
+      </DashboardLayout>
+    </ProtectedRoute>
   );
 }
