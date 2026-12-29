@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Bell,
+  Bot,
   ChevronDown,
   CircleDollarSign,
   Droplet,
@@ -35,12 +36,14 @@ const donorNavigation = [
   { href: "/donation-requests", label: "Browse Requests", icon: FileHeart },
   { href: "/search-donors", label: "Find Donors", icon: Search },
   { href: "/dashboard/funding", label: "Funding", icon: CircleDollarSign },
+  { href: "/dashboard/chatbot", label: "AI Chatbot", icon: Bot },
 ];
 
 const volunteerNavigation = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/all-blood-donation-request", label: "All Blood Donation Requests", icon: FileHeart },
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
+  { href: "/dashboard/chatbot", label: "AI Chatbot", icon: Bot },
 ];
 
 const adminNavigation = [
@@ -51,6 +54,7 @@ const adminNavigation = [
   { href: "/dashboard/admin/funding", label: "Funding & Payments", icon: CircleDollarSign },
   { href: "/dashboard/admin/hospitals", label: "Hospital Management", icon: HeartPulse },
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
+  { href: "/dashboard/chatbot", label: "AI Chatbot", icon: Bot },
 ];
 
 export function DashboardLayout({ children, title = "Overview", showFooter = true }: DashboardLayoutProps) {
@@ -72,6 +76,7 @@ export function DashboardLayout({ children, title = "Overview", showFooter = tru
         { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
         { href: "/donation-requests", label: "Donation Requests", icon: FileHeart },
         { href: "/search-donors", label: "Find Donors", icon: Search },
+        { href: "/dashboard/chatbot", label: "AI Chatbot", icon: Bot },
         ];
 
   const isActive = (href: string) =>
