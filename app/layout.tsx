@@ -7,7 +7,7 @@ import { ToastContainer } from "react-toastify";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "LifeDrop | Blood Donation",
+  title: "Blood Donation Application",
   icons: { icon: "/icon.svg" },
 };
 

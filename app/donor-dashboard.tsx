@@ -94,7 +94,7 @@ export function DonorDashboardOverview() {
                 {user?.name?.trim().charAt(0).toUpperCase() || user?.email.charAt(0).toUpperCase() || "D"}
               </span>
               <div>
-                <p className="font-semibold">{user?.name || "LifeDrop donor"}</p>
+                <p className="font-semibold">{user?.name || "Blood Donation Application donor"}</p>
                 <p className="text-sm text-white/60">{user?.email}</p>
               </div>
             </div>

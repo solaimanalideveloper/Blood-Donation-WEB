@@ -252,7 +252,7 @@ export async function POST(request: Request) {
   const conversation = messages
     .map(({ role, content }) => `${role === "assistant" ? "Assistant" : "Visitor"}: ${content}`)
     .join("\n\n");
-  const systemInstruction = `You are the official helpful assistant for LifeDrop.
+  const systemInstruction = `You are the official helpful assistant for Blood Donation Application.
 Answer using the website context below. If the context does not contain an answer, say that you do not know; never invent prices, policies, features, or contact details.
 Reply in the visitor's language, including Bangla when they write in Bangla.
 You cannot access private accounts, databases, donor contacts, donation request status, or real-time availability. You cannot create or modify requests or contact users.

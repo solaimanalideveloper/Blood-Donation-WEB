@@ -147,7 +147,7 @@ export function DashboardLayout({ children, title = "Overview", showFooter = tru
         </Link>
         {renderNavigation()}
         <div className={`border-t border-white/10 py-4 ${sidebarCollapsed ? "px-2 text-center" : "px-6"}`}>
-          {!sidebarCollapsed && <p className="text-[11px] font-medium text-slate-400">LifeDrop · Care that connects</p>}
+          {!sidebarCollapsed && <p className="text-[11px] font-medium text-slate-400">Blood Donation Application</p>}
         </div>
       </aside>
 

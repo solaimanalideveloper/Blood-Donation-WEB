@@ -1,6 +1,6 @@
-# LifeDrop — Blood Donation Application (Frontend)
+# Blood Donation Application — Frontend
 
-LifeDrop donor, blood requester, volunteer, hospital ও admin-কে blood-donation coordination-এর workflow-তে যুক্ত করে। এই folder-এর Next.js application হলো user-facing web client। Backend API-ও এখানে সংক্ষেপে আছে, কারণ pages সেটির ওপর নির্ভরশীল।
+Blood Donation Application donor, blood requester, volunteer, hospital ও admin-কে blood-donation coordination-এর workflow-তে যুক্ত করে। এই folder-এর Next.js application হলো user-facing web client। Backend API-ও এখানে সংক্ষেপে আছে, কারণ pages সেটির ওপর নির্ভরশীল।
 
 ## দুই project কীভাবে যুক্ত
 

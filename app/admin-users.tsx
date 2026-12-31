@@ -282,7 +282,7 @@ export function AdminUsersPage() {
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {users.map((member, index) => {
                   const isCurrentUser = member.id === currentUser?.id;
-                  const displayName = member.name?.trim() || "LifeDrop member";
+                  const displayName = member.name?.trim() || "Blood Donation Application member";
                   const avatarInitial = displayName[0]?.toUpperCase() || member.email[0]?.toUpperCase() || "?";
                   return (
                     <article key={member.id} className="flex flex-col rounded-xl border border-slate-200 bg-white transition hover:border-blue-200 hover:shadow-sm">

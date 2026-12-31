@@ -322,7 +322,7 @@ export function VolunteerDashboard() {
               </p>
               <span className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90">
                 <span className="size-2 rounded-full bg-emerald-400" aria-hidden="true" />
-                LifeDrop Volunteer
+                Blood Donation Application Volunteer
               </span>
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3 sm:min-w-60">
@@ -330,7 +330,7 @@ export function VolunteerDashboard() {
                 {avatarInitial}
               </span>
               <div className="min-w-0">
-                <p className="truncate font-semibold">{user?.name || "LifeDrop volunteer"}</p>
+                <p className="truncate font-semibold">{user?.name || "Blood Donation Application volunteer"}</p>
                 <p className="truncate text-sm text-white/60">{user?.email}</p>
               </div>
             </div>
@@ -369,7 +369,7 @@ export function VolunteerDashboard() {
             <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Volunteer statistics">
               <StatCard title="Total Donors" value={overview.totalDonors.toLocaleString()} detail="Registered donor accounts" icon={UsersRound} tone="bg-sky-50 text-sky-700" />
               <StatCard title="Total Funding" value={fundingValue} detail="Verified paid contributions" icon={CircleDollarSign} tone="bg-emerald-50 text-emerald-700" />
-              <StatCard title="Donation Requests" value={overview.totalRequests.toLocaleString()} detail="All requests on LifeDrop" icon={Droplet} tone="bg-rose-50 text-[#E54855]" />
+              <StatCard title="Donation Requests" value={overview.totalRequests.toLocaleString()} detail="All requests on Blood Donation Application" icon={Droplet} tone="bg-rose-50 text-[#E54855]" />
             </section>
 
             <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_8px_rgba(23,43,67,0.04)] sm:p-6">

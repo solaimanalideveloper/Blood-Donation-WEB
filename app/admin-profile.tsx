@@ -114,7 +114,7 @@ export function AdminProfilePage() {
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-7">
                   <div className="flex items-center gap-3.5">
                     <span className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-[#172B43] text-lg font-bold text-white" style={profile.avatarUrl ? { backgroundImage: `url("${profile.avatarUrl}")`, backgroundPosition: "center", backgroundSize: "cover" } : undefined}>{profile.avatarUrl ? "" : profile.name?.[0]?.toUpperCase() || profile.email[0].toUpperCase()}</span>
-                    <span><span className="block font-bold text-[#172B43]">{profile.name || "LifeDrop Admin"}</span><span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-indigo-700"><ShieldCheck className="size-3" />Administrator</span></span>
+                    <span><span className="block font-bold text-[#172B43]">{profile.name || "Blood Donation Application Admin"}</span><span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-indigo-700"><ShieldCheck className="size-3" />Administrator</span></span>
                   </div>
                   {!editing && <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-[#172B43] hover:bg-slate-50"><Pencil className="size-4" />Edit profile</button>}
                 </div>

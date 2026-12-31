@@ -217,7 +217,7 @@ function HospitalAdmin() {
       >
         <DialogContent className="max-w-md">
               <DialogTitle>Edit hospital name</DialogTitle>
-              <DialogDescription className="mt-1">Update the name shown in LifeDrop.</DialogDescription>
+              <DialogDescription className="mt-1">Update the name shown in Blood Donation Application.</DialogDescription>
               <form onSubmit={saveName} className="mt-5">
                 <label className="text-sm font-medium text-[#172B43]">Hospital name
                   <input autoFocus required maxLength={200} value={hospitalName} onChange={(event) => setHospitalName(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-[#E54855] focus:ring-4 focus:ring-[#E54855]/10" />

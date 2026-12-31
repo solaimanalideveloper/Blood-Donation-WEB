@@ -148,7 +148,7 @@ export function DonorProfilePage() {
                   {profile.name?.trim().charAt(0).toUpperCase() || user?.email.charAt(0).toUpperCase() || "D"}
                 </span>
                 <div>
-                  <h3 className="font-bold text-[#172B43]">{profile.name || "LifeDrop donor"}</h3>
+                  <h3 className="font-bold text-[#172B43]">{profile.name || "Blood Donation Application donor"}</h3>
                   <p className="mt-0.5 text-sm text-slate-500">Donor profile</p>
                 </div>
               </div>

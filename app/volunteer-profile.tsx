@@ -91,7 +91,7 @@ export function VolunteerProfilePage() {
             </span>
             <div>
               <h2 className="text-lg font-bold text-[#172B43]">My Profile</h2>
-              <p className="mt-1 text-sm text-slate-500">Your LifeDrop volunteer account details</p>
+              <p className="mt-1 text-sm text-slate-500">Your Blood Donation Application volunteer account details</p>
             </div>
             </div>
             {profile && !editing && (

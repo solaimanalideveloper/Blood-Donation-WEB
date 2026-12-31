@@ -70,7 +70,7 @@ function UserDetailsContent({ userId }: { userId: string }) {
     void loadUser();
   }, [loadUser]);
 
-  const displayName = user?.name?.trim() || "LifeDrop member";
+  const displayName = user?.name?.trim() || "Blood Donation Application member";
   const profileDetails = Object.entries(user?.profile ?? {})
     .map(([key, value]) => ({ label: formatLabel(key), value: formatValue(value) }))
     .filter((item): item is { label: string; value: string } => item.value !== null);

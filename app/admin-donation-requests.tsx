@@ -223,7 +223,7 @@ export function AdminDonationRequestsPage() {
       <DashboardLayout title="Admin Donation Requests">
         <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm text-slate-500">Use LifeDrop as an admin and as a community member.</p>
+            <p className="text-sm text-slate-500">Use Blood Donation Application as an admin and as a community member.</p>
             <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#172B43]">Admin Donation Requests</h2>
           </div>
           <Link href="/dashboard/admin/requests" className="text-sm font-semibold text-[#C43643] hover:underline">

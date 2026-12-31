@@ -261,7 +261,7 @@ export function AdminOverview() {
               </div>
               <h2 className="text-2xl font-bold tracking-tight sm:text-[28px]">Welcome back, {greetingName}</h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">
-                Here’s the latest activity across the LifeDrop blood donation community.
+                Here’s the latest activity across the Blood Donation Application community.
               </p>
             </div>
             <div className="flex items-center gap-3 self-start rounded-xl border border-white/10 bg-white/[0.07] px-3.5 py-2.5 sm:self-auto">
@@ -289,7 +289,7 @@ export function AdminOverview() {
           </div>
         ) : data ? (
           <>
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="LifeDrop statistics">
+            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Blood Donation Application statistics">
               <StatCard label="Total donors" value={data.totalDonors.toLocaleString()} note="Registered donor accounts" icon={UsersRound} accent="bg-sky-50 text-sky-700" />
               <StatCard label="Total funding" value={`৳${data.totalFundingBdt.toLocaleString()}`} note="Verified BDT contributions" icon={CircleDollarSign} accent="bg-emerald-50 text-emerald-700" />
               <StatCard label="Donation requests" value={data.totalRequests.toLocaleString()} note="All requests in the community" icon={Droplet} accent="bg-rose-50 text-[#E54855]" />
@@ -337,7 +337,7 @@ export function AdminOverview() {
 
               <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(23,43,67,0.035)]">
                 <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                  <div><h3 className="font-bold text-[#172B43]">Recently registered</h3><p className="mt-1 text-xs text-slate-500">New LifeDrop community members</p></div>
+                  <div><h3 className="font-bold text-[#172B43]">Recently registered</h3><p className="mt-1 text-xs text-slate-500">New Blood Donation Application community members</p></div>
                   <Link href="/dashboard/all-users" aria-label="View all users" className="rounded-lg p-2 text-slate-400 hover:bg-slate-50 hover:text-[#172B43]"><ArrowRight className="size-4" /></Link>
                 </div>
                 {data.recentUsers.length ? (
@@ -347,7 +347,7 @@ export function AdminOverview() {
                         <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#172B43] text-xs font-bold text-white">
                           {member.avatarUrl ? <img src={member.avatarUrl} alt="" className="size-full object-cover" /> : (member.name?.[0] || member.email[0]).toUpperCase()}
                         </span>
-                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[#172B43]">{member.name || "LifeDrop member"}</span><span className="block truncate text-xs text-slate-500">{member.email}</span></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[#172B43]">{member.name || "Blood Donation Application member"}</span><span className="block truncate text-xs text-slate-500">{member.email}</span></span>
                         <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold capitalize text-slate-600">{member.role}</span>
                       </div>
                     ))}

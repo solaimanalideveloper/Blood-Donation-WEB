@@ -90,7 +90,7 @@ export function ContactUs() {
           <p className="text-sm font-bold uppercase tracking-wider text-crimson-700">Contact us</p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Get in Touch</h2>
           <p className="mt-3 leading-7 text-slate-600">
-            Have a question or need help using LifeDrop? Send us a message and we’ll be glad to assist.
+            Have a question or need help using Blood Donation Application? Send us a message and we’ll be glad to assist.
           </p>
         </div>
         <div className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[0.85fr_1.15fr] md:gap-8 md:p-6 lg:p-8">
