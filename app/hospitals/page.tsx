@@ -42,7 +42,7 @@ export default function HospitalsPage() {
       hospitalType: hospitalType || undefined,
       status: "approved",
       page,
-      limit: 100,
+      limit: 50,
     }).then((response) => {
       setHospitals(response.data ?? []);
       setTotalPages(response.meta?.totalPages ?? 1);
