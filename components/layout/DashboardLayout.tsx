@@ -11,6 +11,7 @@ import {
   Droplet,
   FileHeart,
   HeartPulse,
+  Home,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -29,7 +30,10 @@ interface DashboardLayoutProps {
   showFooter?: boolean;
 }
 
+const homeNavigationItem = { href: "/", label: "Home", icon: Home };
+
 const donorNavigation = [
+  homeNavigationItem,
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
   { href: "/dashboard/my-donation-requests", label: "My Donation Requests", icon: FileHeart },
@@ -41,6 +45,7 @@ const donorNavigation = [
 ];
 
 const volunteerNavigation = [
+  homeNavigationItem,
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/all-blood-donation-request", label: "All Blood Donation Requests", icon: FileHeart },
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
@@ -48,6 +53,7 @@ const volunteerNavigation = [
 ];
 
 const adminNavigation = [
+  homeNavigationItem,
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/admin/users", label: "All Users", icon: UserRound },
   { href: "/dashboard/admin/requests", label: "All Donation Requests", icon: FileHeart },
@@ -74,6 +80,7 @@ export function DashboardLayout({ children, title = "Overview", showFooter = tru
     : user?.role === "donor"
       ? donorNavigation
       : [
+      homeNavigationItem,
         { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
         { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
         { href: "/donation-requests", label: "Donation Requests", icon: FileHeart },

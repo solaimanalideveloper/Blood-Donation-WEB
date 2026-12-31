@@ -26,7 +26,6 @@ export function Navbar() {
   const isHome = pathname === "/";
   const publicLinks = [
     { href: "/", label: "Home" },
-    ...(isHome ? [{ href: "/#how-it-works", label: "How it works" }] : []),
     { href: "/donation-requests", label: "Requests" },
     { href: "/search-donors", label: "Find donors" },
     { href: "/hospitals", label: "Hospitals" },
